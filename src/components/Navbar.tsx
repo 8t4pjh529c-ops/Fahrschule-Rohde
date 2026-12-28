@@ -171,7 +171,7 @@ export function Navbar() {
                 Ferienkurse
               </span>
               <span className="text-xs font-semibold text-[#111111]/80">
-                1 Woche · Sachsen
+                1 Woche kompakt
               </span>
             </div>
 
