@@ -603,39 +603,6 @@ export function Two26ClassesGrid() {
           </div>
         ) : null}
 
-        {/* Two26 Projects-End Statement */}
-        <div className="mt-16 flex flex-col items-center text-center sm:mt-28">
-          <div className="relative mx-auto max-w-5xl py-6">
-            <p className="font-display text-[clamp(2.5rem,8vw,6.25rem)] uppercase leading-[1.06] tracking-tight text-[#FE7D21]">
-              <span className="block">WIR KÖNNTEN NOCH</span>
-              <span className="block">WEITERMACHEN, ABER</span>
-              <span className="block">RECHNEN WIR LIEBER.</span>
-            </p>
-
-            {/* 3 Tilted #111111 Capsule Pills */}
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:mt-0">
-              <span className="inline-flex -rotate-3 items-center rounded-full bg-[#111111] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#ECF0F1] shadow-md sm:absolute sm:-top-1 sm:left-8">
-                {LICENSE_CLASSES.length} Klassen
-              </span>
-              <span className="inline-flex rotate-2 items-center rounded-full bg-[#111111] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#ECF0F1] shadow-md sm:absolute sm:right-6 sm:top-1/2 sm:-translate-y-1/2">
-                Transparent
-              </span>
-              <span className="inline-flex -rotate-2 items-center rounded-full bg-[#111111] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#ECF0F1] shadow-md sm:absolute sm:-bottom-1 sm:left-1/4">
-                Ohne Stress
-              </span>
-            </div>
-          </div>
-
-          <a
-            href="#kostenrechner"
-            className="mt-10 inline-flex items-center gap-3 rounded-full bg-[#111111] py-2 pl-6 pr-2 text-sm font-bold uppercase tracking-wider text-[#ECF0F1] transition-colors hover:bg-[#111111]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FE7D21]"
-          >
-            <span>Kosten berechnen</span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FE7D21] text-[#111111]">
-              <ArrowUpRight className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
-            </span>
-          </a>
-        </div>
       </div>
     </section>
   );
