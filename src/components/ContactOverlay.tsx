@@ -6,8 +6,10 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
+  Calendar,
   Check,
   CheckCircle2,
+  Clock,
   Mail,
   MapPin,
   Phone,
@@ -19,13 +21,13 @@ import {
   BRANCHES,
   LICENSE_CLASSES,
   SCHOOL_INFO,
+  THEORY_SCHEDULE,
   type LicenseClass,
 } from "@/data/driving-school";
 import { useContactOverlay } from "@/components/OverlayProvider";
 import { BrandConfettiBurst } from "@/components/MotionPrimitives";
 
 type WizardStep = 1 | 2 | 3;
-type CourseFormat = "regulaer" | "kompakt";
 
 interface FormState {
   firstName: string;
@@ -99,10 +101,16 @@ export function ContactOverlay() {
 
   const [step, setStep] = useState<WizardStep>(1);
   const [selectedClassId, setSelectedClassId] = useState<string>("klasse-b197");
-  const [courseFormat, setCourseFormat] = useState<CourseFormat>("regulaer");
+  const [selectedHolidayId, setSelectedHolidayId] = useState<string>(
+    THEORY_SCHEDULE[0]?.id ?? "ferien-winter",
+  );
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [bookingRef, setBookingRef] = useState<string | null>(null);
+
+  const selectedHoliday =
+    THEORY_SCHEDULE.find((item) => item.id === selectedHolidayId) ??
+    THEORY_SCHEDULE[0];
 
   useEffect(() => {
     if (isOpen && preselectedClassId && CLASS_BY_ID.has(preselectedClassId)) {
@@ -457,47 +465,55 @@ export function ContactOverlay() {
                           </div>
 
                           <div>
-                            <p className="text-xs font-bold uppercase tracking-wider text-[#757575]">
-                              Ausbildungsformat
+                            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#757575]">
+                              <Calendar
+                                className="h-3.5 w-3.5 text-[#FE7D21]"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                Theorie-Ferienkurs (1 Woche · Schulferien Sachsen)
+                              </span>
                             </p>
-                            <div className="mt-2 grid grid-cols-2 gap-2">
-                              {(
-                                [
-                                  {
-                                    id: "regulaer",
-                                    title: "Regulär",
-                                    sub: "Flexibel neben Schule & Beruf",
-                                  },
-                                  {
-                                    id: "kompakt",
-                                    title: "Kompakt / Ferien",
-                                    sub: "Zügig durch Theorie & Praxis",
-                                  },
-                                ] as const
-                              ).map((option) => {
-                                const active = courseFormat === option.id;
+                            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              {THEORY_SCHEDULE.map((holiday) => {
+                                const active = selectedHolidayId === holiday.id;
                                 return (
                                   <button
-                                    key={option.id}
+                                    key={holiday.id}
                                     type="button"
-                                    onClick={() => setCourseFormat(option.id)}
+                                    onClick={() =>
+                                      setSelectedHolidayId(holiday.id)
+                                    }
                                     aria-pressed={active}
-                                    className={`rounded-xl border px-3.5 py-3 text-left transition-colors ${
+                                    className={`cursor-pointer rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
                                       active
                                         ? "border-[#FE7D21] bg-[#FE7D21]/10 text-[#111111]"
                                         : "border-black/10 bg-[#ECF0F1]/60 text-[#111111] hover:border-black/25"
                                     }`}
                                   >
                                     <span className="block text-xs font-bold">
-                                      {option.title}
+                                      {holiday.day.replace(" Sachsen", "")}
                                     </span>
-                                    <span className="mt-0.5 block text-[11px] text-[#757575]">
-                                      {option.sub}
+                                    <span className="mt-0.5 block text-[11px] tabular-nums text-[#757575]">
+                                      {holiday.dateRange ?? "1 Woche kompakt"}
                                     </span>
                                   </button>
                                 );
                               })}
                             </div>
+
+                            <p className="mt-2.5 flex items-start gap-2 rounded-xl border border-black/10 bg-[#ECF0F1]/60 px-3.5 py-2.5 text-xs leading-relaxed text-[#111111]">
+                              <Clock
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FE7D21]"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                <strong className="font-bold">Praxis:</strong>{" "}
+                                Immer flexibel nach Absprache — Fahrstunden
+                                vereinbarst du direkt mit Stefan Rohde, so wie
+                                es zeitlich passt.
+                              </span>
+                            </p>
                           </div>
 
                           <div className="flex justify-end pt-2">
@@ -716,11 +732,14 @@ export function ContactOverlay() {
                               </div>
                               <div>
                                 <dt className="text-[11px] font-bold uppercase tracking-wider text-[#757575]">
-                                  Standort &amp; Format
+                                  Theorie &amp; Praxis
                                 </dt>
                                 <dd className="font-bold text-[#111111]">
-                                  {selectedBranch.shortName} ·{" "}
-                                  {courseFormat === "regulaer" ? "Regulär" : "Kompakt"}
+                                  {selectedHoliday.day.replace(" Sachsen", "")}
+                                  {selectedHoliday.dateRange
+                                    ? ` (${selectedHoliday.dateRange})`
+                                    : ""}{" "}
+                                  · Praxis flexibel
                                 </dd>
                               </div>
                               <div>
