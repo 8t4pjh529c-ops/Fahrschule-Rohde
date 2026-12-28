@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { FAQS } from "@/data/driving-school";
 import { useContactOverlay } from "@/components/OverlayProvider";
+import { DocumentChecklistCard } from "@/components/DocumentChecklistCard";
 
 export function Two26ChatFaq() {
   const [openId, setOpenId] = useState<string | null>(FAQS[0]?.id ?? null);
@@ -221,6 +222,11 @@ export function Two26ChatFaq() {
               })}
             </div>
           </div>
+        </div>
+
+        {/* Interactive Leipzig Document Checklist */}
+        <div className="mt-14 sm:mt-20">
+          <DocumentChecklistCard />
         </div>
       </div>
     </section>

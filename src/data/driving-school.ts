@@ -61,6 +61,8 @@ export interface TheorySession {
   branchId: BranchId;
   day: string;
   dayShort: string;
+  dateRange?: string;
+  startIso?: string;
   startTime: string;
   endTime: string;
   lessonNumber: string;
@@ -485,6 +487,8 @@ export const THEORY_SCHEDULE: TheorySession[] = [
     branchId: "engelsdorf",
     day: "Winterferien Sachsen",
     dayShort: "WIN",
+    dateRange: "08.02. – 19.02.2027",
+    startIso: "2027-02-08",
     startTime: "1 Woche",
     endTime: "kompakt",
     lessonNumber: "Ferienkurs · 1 Woche",
@@ -498,6 +502,8 @@ export const THEORY_SCHEDULE: TheorySession[] = [
     branchId: "engelsdorf",
     day: "Osterferien Sachsen",
     dayShort: "OST",
+    dateRange: "26.03. – 02.04.2027",
+    startIso: "2027-03-26",
     startTime: "1 Woche",
     endTime: "kompakt",
     lessonNumber: "Ferienkurs · 1 Woche",
@@ -511,6 +517,8 @@ export const THEORY_SCHEDULE: TheorySession[] = [
     branchId: "engelsdorf",
     day: "Sommerferien Sachsen",
     dayShort: "SOM",
+    dateRange: "10.07. – 20.08.2027",
+    startIso: "2027-07-10",
     startTime: "1 Woche",
     endTime: "kompakt",
     lessonNumber: "Ferienkurs · 1 Woche",
@@ -524,6 +532,8 @@ export const THEORY_SCHEDULE: TheorySession[] = [
     branchId: "engelsdorf",
     day: "Herbstferien Sachsen",
     dayShort: "HER",
+    dateRange: "11.10. – 23.10.2027",
+    startIso: "2027-10-11",
     startTime: "1 Woche",
     endTime: "kompakt",
     lessonNumber: "Ferienkurs · 1 Woche",

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   Calendar,
@@ -11,13 +12,58 @@ import {
   BRANCHES,
   SCHOOL_INFO,
   THEORY_SCHEDULE,
+  type TheorySession,
 } from "@/data/driving-school";
 import { useContactOverlay } from "@/components/OverlayProvider";
 import { LiveOpenBadge } from "@/components/LiveOpenBadge";
 
+interface NextCourseState {
+  id: string;
+  daysUntil: number | null;
+}
+
+function getNextUpcomingCourse(
+  courses: TheorySession[],
+  now: Date
+): NextCourseState {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const msPerDay = 86_400_000;
+
+  for (const course of courses) {
+    if (!course.startIso) continue;
+    const [year, month, day] = course.startIso.split("-").map(Number);
+    if (!year || !month || !day) continue;
+    const startDate = new Date(year, month - 1, day);
+    const diffDays = Math.round(
+      (startDate.getTime() - today.getTime()) / msPerDay
+    );
+    if (diffDays >= 0) {
+      return { id: course.id, daysUntil: diffDays };
+    }
+  }
+
+  return { id: courses[0]?.id ?? "", daysUntil: null };
+}
+
+function formatCountdownBadge(daysUntil: number | null): string {
+  if (daysUntil === null) return "Nächster Kurs";
+  if (daysUntil === 0) return "Nächster Kurs · ab heute";
+  if (daysUntil === 1) return "Nächster Kurs · in 1 Tag";
+  return `Nächster Kurs · in ${daysUntil} Tagen`;
+}
+
 export function TheoryScheduleSection() {
   const { openOverlay } = useContactOverlay();
   const branch = BRANCHES[0];
+
+  const [nextCourse, setNextCourse] = useState<NextCourseState>({
+    id: THEORY_SCHEDULE[0]?.id ?? "",
+    daysUntil: null,
+  });
+
+  useEffect(() => {
+    setNextCourse(getNextUpcomingCourse(THEORY_SCHEDULE, new Date()));
+  }, []);
 
   return (
     <section
@@ -31,7 +77,7 @@ export function TheoryScheduleSection() {
           <div className="max-w-3xl">
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#FE7D21]">
-                FERIENKURSE · SACHSEN
+                FERIENKURSE · SACHSEN 2027
               </p>
               <LiveOpenBadge />
             </div>
@@ -66,70 +112,92 @@ export function TheoryScheduleSection() {
 
         {/* Crisp #FFFFFF Sachsen Ferienkurs Cards */}
         <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
-          {THEORY_SCHEDULE.map((course) => (
-            <article
-              key={course.id}
-              className="flex min-w-0 flex-col justify-between rounded-[20px] bg-[#FFFFFF] p-5 shadow-[0_8px_28px_rgba(17,17,17,0.04)] ring-1 ring-[#111111]/8 sm:p-6"
-            >
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111111] font-display text-sm uppercase tracking-wider text-[#FE7D21]">
-                      {course.dayShort}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-display text-xl uppercase leading-none text-[#111111]">
-                        {course.day}
-                      </p>
-                      <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-[#757575]">
-                        <Calendar
-                          className="h-3.5 w-3.5 shrink-0 text-[#FE7D21]"
-                          aria-hidden="true"
-                        />
-                        <span>1-Wochen-Kompaktkurs · Schulferien Sachsen</span>
-                      </p>
+          {THEORY_SCHEDULE.map((course) => {
+            const isNext = course.id === nextCourse.id;
+
+            return (
+              <article
+                key={course.id}
+                className={`flex min-w-0 flex-col justify-between rounded-[20px] bg-[#FFFFFF] p-5 sm:p-6 ${
+                  isNext
+                    ? "border-2 border-[#FE7D21] shadow-[0_12px_32px_rgba(254,125,33,0.12)]"
+                    : "shadow-[0_8px_28px_rgba(17,17,17,0.04)] ring-1 ring-[#111111]/8"
+                }`}
+              >
+                <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#111111] font-display text-sm uppercase tracking-wider text-[#FE7D21]">
+                        {course.dayShort}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-display text-xl uppercase leading-none text-[#111111]">
+                          {course.day}
+                        </p>
+                        <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#757575]">
+                          <Calendar
+                            className="h-3.5 w-3.5 shrink-0 text-[#FE7D21]"
+                            aria-hidden="true"
+                          />
+                          {course.dateRange ? (
+                            <span className="font-bold text-[#111111] tabular-nums">
+                              {course.dateRange}
+                            </span>
+                          ) : (
+                            <span>1-Wochen-Kompaktkurs · Schulferien Sachsen</span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isNext ? (
+                        <span className="inline-flex items-center rounded-full bg-[#FE7D21] px-3 py-1 text-xs font-bold text-[#111111] tabular-nums shadow-xs">
+                          {formatCountdownBadge(nextCourse.daysUntil)}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-[#FE7D21]/15 px-3 py-1 text-xs font-bold text-[#111111] ring-1 ring-[#FE7D21]/40">
+                          1 Woche
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  <span className="inline-flex items-center rounded-full bg-[#FE7D21]/15 px-3 py-1 text-xs font-bold text-[#111111] ring-1 ring-[#FE7D21]/40">
-                    1 Woche
-                  </span>
+                  <h3 className="mt-4 font-sans text-base font-bold leading-snug text-[#111111] sm:text-lg">
+                    {course.topic}
+                  </h3>
                 </div>
 
-                <h3 className="mt-4 font-sans text-base font-bold leading-snug text-[#111111] sm:text-lg">
-                  {course.topic}
-                </h3>
-              </div>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#111111]/10 pt-4 text-xs">
+                  <div className="flex flex-wrap items-center gap-3 text-[#757575]">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-[#111111]">
+                      <MapPin
+                        className="h-3.5 w-3.5 shrink-0 text-[#FE7D21]"
+                        aria-hidden="true"
+                      />
+                      {branch.shortName}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <User
+                        className="h-3.5 w-3.5 shrink-0 text-[#757575]"
+                        aria-hidden="true"
+                      />
+                      {course.instructorName}
+                    </span>
+                  </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#111111]/10 pt-4 text-xs">
-                <div className="flex flex-wrap items-center gap-3 text-[#757575]">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-[#111111]">
-                    <MapPin
-                      className="h-3.5 w-3.5 shrink-0 text-[#FE7D21]"
-                      aria-hidden="true"
-                    />
-                    {branch.shortName}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <User
-                      className="h-3.5 w-3.5 shrink-0 text-[#757575]"
-                      aria-hidden="true"
-                    />
-                    {course.instructorName}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openOverlay()}
+                    className="inline-flex cursor-pointer items-center gap-1 font-bold text-[#FE7D21] transition-colors hover:text-[#111111]"
+                  >
+                    <span>Platz anfragen</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => openOverlay()}
-                  className="inline-flex cursor-pointer items-center gap-1 font-bold text-[#FE7D21] transition-colors hover:text-[#111111]"
-                >
-                  <span>Platz anfragen</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
 
         {/* Compact #111111 Ferienkurs-Anmeldung & Beratung Callout */}

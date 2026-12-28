@@ -7,6 +7,9 @@ export function LocalBusinessJsonLd() {
     "@type": "DrivingSchool",
     "@id": `https://${SCHOOL_INFO.website}/#${branch.id}`,
     name: branch.name,
+    description:
+      "Fahrschule Stefan Rohde in Leipzig-Engelsdorf: 1:1-Fahrausbildung (PKW 75 € / 45 Min.) und 1-Wochen-Theorie-Ferienkurse in den Schulferien in Sachsen.",
+    priceRange: "PKW 75 € / 45 Min.",
     url: `https://${SCHOOL_INFO.website}`,
     telephone: "+49-173-3701144",
     email: SCHOOL_INFO.email,
@@ -27,14 +30,6 @@ export function LocalBusinessJsonLd() {
       latitude: branch.coordinates.lat,
       longitude: branch.coordinates.lng,
     },
-    openingHoursSpecification: [
-      {
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: ["Monday", "Wednesday"],
-        opens: "17:00",
-        closes: "20:00",
-      },
-    ],
     areaServed: ["Leipzig-Engelsdorf", "Leipzig", "Sachsen"],
   };
 

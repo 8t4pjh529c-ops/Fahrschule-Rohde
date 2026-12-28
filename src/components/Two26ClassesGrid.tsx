@@ -1,7 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useRef, useState, type PointerEvent } from "react";
+import {
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from "framer-motion";
 import { ArrowUpRight, Check, Clock } from "lucide-react";
 import {
   LICENSE_CLASSES,
@@ -209,13 +215,54 @@ function ClassPosterCard({
   cls,
   index,
   onRegister,
+  prefersReducedMotion,
 }: {
   cls: LicenseClass;
   index: number;
   onRegister: (classId: string) => void;
+  prefersReducedMotion: boolean;
 }) {
   const theme = getPosterTheme(index);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+
+  const rawRotateX = useMotionValue(0);
+  const rawRotateY = useMotionValue(0);
+  const rotateX = useSpring(rawRotateX, { stiffness: 260, damping: 24 });
+  const rotateY = useSpring(rawRotateY, { stiffness: 260, damping: 24 });
+
+  const sheenX = useMotionValue(50);
+  const sheenY = useMotionValue(50);
+  const rawSheenOpacity = useMotionValue(0);
+  const sheenOpacity = useSpring(rawSheenOpacity, { stiffness: 260, damping: 24 });
+  const sheenBackground = useMotionTemplate`radial-gradient(280px circle at ${sheenX}% ${sheenY}%, rgba(255, 255, 255, 0.95), transparent 72%)`;
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (prefersReducedMotion || event.pointerType === "touch") return;
+    if (
+      typeof window !== "undefined" &&
+      !window.matchMedia("(pointer: fine)").matches
+    ) {
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const clampedX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const clampedY = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+
+    rawRotateX.set((0.5 - clampedY) * 8);
+    rawRotateY.set((clampedX - 0.5) * 8);
+    sheenX.set(clampedX * 100);
+    sheenY.set(clampedY * 100);
+    rawSheenOpacity.set(0.18);
+  };
+
+  const handlePointerReset = () => {
+    rawRotateX.set(0);
+    rawRotateY.set(0);
+    rawSheenOpacity.set(0);
+  };
 
   const posterClasses =
     theme === "ink"
@@ -275,21 +322,46 @@ function ClassPosterCard({
 
   return (
     <article className="group flex min-w-0 flex-col">
-      {/* Upper Two26 Portrait Graphic Poster */}
-      <div
-        onClick={() => setIsDetailsOpen((prev) => !prev)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            setIsDetailsOpen((prev) => !prev);
+      {/* Upper Two26 Portrait Graphic Poster with 3D Tilt & Paper Sheen */}
+      <div style={{ perspective: "900px" }}>
+        <motion.div
+          onClick={() => setIsDetailsOpen((prev) => !prev)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              setIsDetailsOpen((prev) => !prev);
+            }
+          }}
+          onPointerMove={handlePointerMove}
+          onMouseLeave={handlePointerReset}
+          onPointerLeave={handlePointerReset}
+          onPointerCancel={handlePointerReset}
+          style={
+            prefersReducedMotion
+              ? undefined
+              : {
+                  rotateX,
+                  rotateY,
+                  transformStyle: "preserve-3d",
+                }
           }
-        }}
-        role="button"
-        tabIndex={0}
-        aria-expanded={isDetailsOpen}
-        aria-label={`Details zu Klasse ${cls.code} (${cls.name}) anzeigen`}
-        className={`relative aspect-[3/4] w-full cursor-pointer overflow-hidden rounded-[20px] p-5 sm:p-6 flex flex-col justify-between select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FE7D21] ${posterClasses}`}
-      >
+          role="button"
+          tabIndex={0}
+          aria-expanded={isDetailsOpen}
+          aria-label={`Details zu Klasse ${cls.code} (${cls.name}) anzeigen`}
+          className={`relative aspect-[3/4] w-full cursor-pointer overflow-hidden rounded-[20px] p-5 sm:p-6 flex flex-col justify-between select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FE7D21] ${posterClasses}`}
+        >
+          {/* Paper Sheen Highlight Glow */}
+          {!prefersReducedMotion ? (
+            <motion.div
+              aria-hidden="true"
+              style={{
+                background: sheenBackground,
+                opacity: sheenOpacity,
+              }}
+              className="pointer-events-none absolute inset-0 z-30 rounded-[20px]"
+            />
+          ) : null}
         {/* Minimal Swiss Geometric SVG Motif */}
         <CategoryPosterMotif category={cls.category} theme={theme} />
 
@@ -409,6 +481,7 @@ function ClassPosterCard({
             </p>
           </div>
         </div>
+        </motion.div>
       </div>
 
       {/* Lower Two26 Card Footer Strip */}
@@ -569,6 +642,7 @@ export function Two26ClassesGrid() {
                 cls={cls}
                 index={idx}
                 onRegister={openOverlay}
+                prefersReducedMotion={Boolean(prefersReducedMotion)}
               />
             </div>
           ))}

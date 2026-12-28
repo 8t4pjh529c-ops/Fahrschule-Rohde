@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Mail, Phone } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import { BRANCHES, SCHOOL_INFO } from "@/data/driving-school";
 import { useContactOverlay } from "@/components/OverlayProvider";
 import { ArrowWipeBadge } from "@/components/MotionPrimitives";
@@ -13,6 +13,31 @@ const FOOTER_NAV_LINKS = [
   { label: "Theorieplan", href: "/#theorieplan" },
   { label: "FAQ", href: "/#faq" },
 ] as const;
+
+function WaveText({
+  text,
+  className,
+}: {
+  text: string;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex flex-wrap ${className ?? ""}`}
+    >
+      {Array.from(text).map((char, index) => (
+        <span
+          key={`${char}-${index}`}
+          style={{ transitionDelay: `${index * 16}ms` }}
+          className="inline-block transition-transform duration-200 ease-out group-hover:translate-y-[-3px] motion-reduce:transform-none motion-reduce:transition-none"
+        >
+          {char === " " ? "\u00A0" : char}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 export function Footer() {
   const { openOverlay } = useContactOverlay();
@@ -63,17 +88,19 @@ export function Footer() {
             <div className="mt-8 flex flex-col gap-3 text-base font-bold text-[#111111]">
               <a
                 href={SCHOOL_INFO.phoneHref}
-                className="inline-flex w-fit items-center gap-2.5 transition-opacity hover:opacity-75 focus-visible:outline-[#111111]"
+                aria-label={SCHOOL_INFO.phone}
+                className="group inline-flex w-fit items-center gap-2.5 transition-opacity hover:opacity-80 focus-visible:outline-[#111111]"
               >
-                <Phone className="h-4 w-4" aria-hidden="true" />
-                <span className="tabular-nums">{SCHOOL_INFO.phone}</span>
+                <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <WaveText text={SCHOOL_INFO.phone} className="tabular-nums" />
               </a>
               <a
                 href={`mailto:${SCHOOL_INFO.email}`}
-                className="inline-flex w-fit items-center gap-2.5 transition-opacity hover:opacity-75 focus-visible:outline-[#111111]"
+                aria-label={SCHOOL_INFO.email}
+                className="group inline-flex w-fit items-center gap-2.5 transition-opacity hover:opacity-80 focus-visible:outline-[#111111]"
               >
-                <Mail className="h-4 w-4" aria-hidden="true" />
-                <span>{SCHOOL_INFO.email}</span>
+                <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <WaveText text={SCHOOL_INFO.email} />
               </a>
             </div>
           </div>
@@ -90,9 +117,10 @@ export function Footer() {
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      className="transition-colors hover:text-[#FFFFFF] focus-visible:outline-[#111111]"
+                      aria-label={item.label}
+                      className="group inline-flex transition-colors hover:text-[#FFFFFF] focus-visible:outline-[#111111]"
                     >
-                      {item.label}
+                      <WaveText text={item.label} />
                     </Link>
                   </li>
                 ))}
@@ -105,17 +133,19 @@ export function Footer() {
                 <li>
                   <Link
                     href="/impressum"
-                    className="transition-colors hover:text-[#FFFFFF] focus-visible:outline-[#111111]"
+                    aria-label="Impressum"
+                    className="group inline-flex transition-colors hover:text-[#FFFFFF] focus-visible:outline-[#111111]"
                   >
-                    Impressum
+                    <WaveText text="Impressum" />
                   </Link>
                 </li>
                 <li>
                   <Link
                     href="/datenschutz"
-                    className="transition-colors hover:text-[#FFFFFF] focus-visible:outline-[#111111]"
+                    aria-label="Datenschutz"
+                    className="group inline-flex transition-colors hover:text-[#FFFFFF] focus-visible:outline-[#111111]"
                   >
-                    Datenschutz
+                    <WaveText text="Datenschutz" />
                   </Link>
                 </li>
               </ul>
