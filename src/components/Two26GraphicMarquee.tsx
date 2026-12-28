@@ -174,30 +174,30 @@ const POSTER_CARDS: PosterCard[] = [
     ),
   },
   {
-    id: "theorie-1830",
+    id: "ferienkurs-sachsen",
     render: () => (
       <div className="relative flex aspect-square w-[260px] shrink-0 flex-col justify-between overflow-hidden rounded-[24px] bg-[#111111] p-6 text-[#FFFFFF] sm:w-[330px] sm:p-7">
         <div className="flex items-center justify-between">
           <span className="rounded-full bg-[#FE7D21] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#111111]">
-            Theorie Abends
+            Ferienkurs
           </span>
           <span className="text-xs font-bold uppercase tracking-wider text-[#FFFFFF]/65">
-            90 Min
+            Sachsen
           </span>
         </div>
 
         <div className="my-auto">
-          <p className="font-display text-7xl uppercase leading-[0.85] tracking-[-0.03em] text-[#FE7D21] sm:text-[5.8rem]">
-            18:30
+          <p className="font-display text-6xl uppercase leading-[0.88] tracking-[-0.03em] text-[#FE7D21] sm:text-[5rem]">
+            1 WOCHE
           </p>
-          <p className="font-display text-3xl uppercase leading-none text-[#FFFFFF]/30 sm:text-4xl">
-            UHR · BIS 20:00
+          <p className="mt-1 font-display text-3xl uppercase leading-none text-[#FFFFFF]/35 sm:text-4xl">
+            IN DEN FERIEN
           </p>
         </div>
 
         <div className="flex items-center justify-between border-t border-[#FFFFFF]/15 pt-3 text-xs font-bold uppercase tracking-wider">
-          <span>Mo &amp; Mi · Engelsdorf</span>
-          <span className="text-[#FE7D21]">Stefan Rohde</span>
+          <span>Schulferien Sachsen</span>
+          <span className="text-[#FE7D21]">Kompakt</span>
         </div>
       </div>
     ),

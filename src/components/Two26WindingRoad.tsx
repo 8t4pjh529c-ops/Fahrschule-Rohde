@@ -36,7 +36,7 @@ const MILESTONES: Milestone[] = [
     step: "01",
     leftTitle: "ANMELDUNG",
     rightTitle: "& ANTRAG",
-    caption: "Persönlich Mo & Mi 17–19 Uhr in der Engelsdorfer Str. 263 — wir starten deinen Antrag direkt.",
+    caption: "Kurz anrufen unter 0173 / 3701144 oder anfragen — wir sichern deinen Ferienkurs-Platz & starten deinen Antrag.",
     align: "left",
     pillRotate: -2,
     icon: (
@@ -51,8 +51,8 @@ const MILESTONES: Milestone[] = [
     id: "theorie",
     step: "02",
     leftTitle: "THEORIE",
-    rightTitle: "ABENDS",
-    caption: "Mo & Mi in Leipzig-Engelsdorf ab 18:30 Uhr — verständlich und praxisnah.",
+    rightTitle: "IN 1 WOCHE",
+    caption: "Immer als 1-Wochen-Ferienkurs in den Schulferien in Sachsen — kompakt und praxisnah.",
     align: "right",
     pillRotate: 2,
     icon: (

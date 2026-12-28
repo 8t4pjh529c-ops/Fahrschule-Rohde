@@ -235,7 +235,7 @@ export function Two26About() {
                   <span className="font-bold text-[#111111]">
                     PKW-Übungsstunde: 75 € / 45 Min.
                   </span>{" "}
-                  · Mo &amp; Mi 17:00 – 19:00 Uhr vor Ort
+                  · Theorie als 1-Wochen-Ferienkurs (Sachsen)
                 </div>
                 <button
                   type="button"

@@ -295,8 +295,8 @@ export function ContactOverlay() {
                       {selectedBranch.city}
                     </p>
                     <p className="mt-1.5 font-semibold text-[#111111]/90">
-                      Anmeldung &amp; Service: Mo &amp; Mi · 17:00 – 19:00 Uhr ·
-                      Theorie: Mo &amp; Mi · 18:30 – 20:00 Uhr
+                      Theorie: 1-Wochen-Ferienkurse in den Schulferien (Sachsen) ·
+                      Beratung &amp; Anmeldung telefonisch nach Vereinbarung
                     </p>
                   </div>
                 </div>

@@ -224,7 +224,7 @@ export function Two26Hero() {
             </p>
           </motion.div>
 
-          {/* Board 3: 19:00 black/orange theory badge */}
+          {/* Board 3: 1-Week Sachsen Ferienkurs black/orange badge */}
           <motion.div
             whileHover={{ y: -6, rotate: 6 }}
             transition={{ type: "spring", stiffness: 320, damping: 20 }}
@@ -232,18 +232,18 @@ export function Two26Hero() {
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#FE7D21]">
-                Theorie
+                Ferienkurs
               </span>
               <span className="rounded-full bg-[#FFFFFF]/15 px-2 py-0.5 text-[10px] font-semibold text-[#FFFFFF]">
-                Mo &amp; Mi
+                Sachsen
               </span>
             </div>
             <div className="mt-4">
               <p className="font-display text-4xl leading-none tracking-tight text-[#FE7D21] sm:text-5xl">
-                18:30
+                1 WOCHE
               </p>
               <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-[#FFFFFF]/80">
-                Engelsdorf · Abends
+                Schulferien · Kompakt
               </p>
             </div>
           </motion.div>
