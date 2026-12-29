@@ -268,6 +268,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 export const REGISTRATION_STATUSES = [
   "neu",
   "kontaktiert",
+  "unterlagen",
   "angemeldet",
   "archiviert",
 ] as const;
@@ -276,10 +277,45 @@ export const RegistrationStatusSchema = z.enum(REGISTRATION_STATUSES);
 
 export type RegistrationStatus = z.infer<typeof RegistrationStatusSchema>;
 
+export const TICKET_PRIORITIES = ["normal", "hoch", "dringend"] as const;
+
+export const TicketPrioritySchema = z.enum(TICKET_PRIORITIES);
+
+export type TicketPriority = z.infer<typeof TicketPrioritySchema>;
+
+export const TicketChecklistSchema = z.object({
+  sehtest: z.boolean(),
+  erste_hilfe: z.boolean(),
+  passbild: z.boolean(),
+  antrag: z.boolean(),
+});
+
+export type TicketChecklist = z.infer<typeof TicketChecklistSchema>;
+
+export const DEFAULT_TICKET_CHECKLIST: TicketChecklist = {
+  sehtest: false,
+  erste_hilfe: false,
+  passbild: false,
+  antrag: false,
+};
+
+export const TicketActivityEntrySchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  at: z.string().trim().min(1).max(60),
+  type: z.enum(["note", "status", "system"]),
+  text: z.string().trim().min(1).max(1500),
+});
+
+export type TicketActivityEntry = z.infer<typeof TicketActivityEntrySchema>;
+
 export interface RegistrationRecord {
   id: string;
   booking_ref: string;
   status: RegistrationStatus;
+  priority: TicketPriority;
+  follow_up_date: string | null;
+  checklist: TicketChecklist;
+  activity_log: TicketActivityEntry[];
   license_class_id: string;
   license_class_label: string;
   holiday_course: string;
@@ -291,6 +327,7 @@ export interface RegistrationRecord {
   start_month: string;
   notes: string;
   created_at: string;
+  updated_at: string;
 }
 
 export const PublicRegistrationInputSchema = z.object({
@@ -327,11 +364,27 @@ export const RegistrationUpdateSchema = z
   .object({
     id: z.string().uuid("Ungültige Anmeldungs-ID."),
     status: RegistrationStatusSchema.optional(),
+    priority: TicketPrioritySchema.optional(),
+    follow_up_date: z
+      .union([
+        z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Ungültiges Wiedervorlage-Datum."),
+        z.literal(""),
+        z.null(),
+      ])
+      .optional(),
+    checklist: TicketChecklistSchema.optional(),
     notes: z.string().trim().max(2000).optional(),
+    addNote: z.string().trim().min(1).max(1500).optional(),
   })
   .refine(
-    (value) => value.status !== undefined || value.notes !== undefined,
-    { message: "Mindestens Status oder Notiz muss angegeben werden." },
+    (value) =>
+      value.status !== undefined ||
+      value.priority !== undefined ||
+      value.follow_up_date !== undefined ||
+      value.checklist !== undefined ||
+      value.notes !== undefined ||
+      value.addNote !== undefined,
+    { message: "Mindestens ein Feld muss aktualisiert werden." },
   );
 
 export type RegistrationUpdateInput = z.infer<typeof RegistrationUpdateSchema>;
