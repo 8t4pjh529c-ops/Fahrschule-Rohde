@@ -5,6 +5,7 @@ import {
   clearAdminSessionCookie,
   clearLoginRateLimit,
   createAdminSessionCookie,
+  getAdminSessionExpiryMs,
   getClientIp,
   isAdminAuthenticated,
   isAdminConfigured,
@@ -21,15 +22,16 @@ const LoginBodySchema = z.object({
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
 export async function GET() {
-  const [authenticated, configured, supabaseConfigured] = await Promise.all([
-    isAdminAuthenticated(),
+  const [expiresAt, configured, supabaseConfigured] = await Promise.all([
+    getAdminSessionExpiryMs(),
     Promise.resolve(isAdminConfigured()),
     Promise.resolve(isSupabaseConfigured()),
   ]);
 
   return NextResponse.json(
     {
-      authenticated,
+      authenticated: expiresAt !== null,
+      expiresAt,
       configured,
       supabaseConfigured,
     },
@@ -101,8 +103,8 @@ export async function POST(request: Request) {
   }
 
   clearLoginRateLimit(ip);
-  const cookieCreated = await createAdminSessionCookie();
-  if (!cookieCreated) {
+  const expiresAt = await createAdminSessionCookie();
+  if (!expiresAt) {
     return NextResponse.json(
       { ok: false, error: "Session-Cookie konnte nicht erstellt werden." },
       { status: 500, headers: NO_STORE_HEADERS },
@@ -113,8 +115,43 @@ export async function POST(request: Request) {
     {
       ok: true,
       authenticated: true,
+      expiresAt,
       configured: true,
       supabaseConfigured: isSupabaseConfigured(),
+    },
+    { headers: NO_STORE_HEADERS },
+  );
+}
+
+export async function PUT(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Ungültige Anfragequelle." },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const authenticated = await isAdminAuthenticated();
+  if (!authenticated) {
+    return NextResponse.json(
+      { ok: false, error: "Sitzung abgelaufen. Bitte erneut anmelden." },
+      { status: 401, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const expiresAt = await createAdminSessionCookie();
+  if (!expiresAt) {
+    return NextResponse.json(
+      { ok: false, error: "Sitzung konnte nicht verlängert werden." },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  return NextResponse.json(
+    {
+      ok: true,
+      authenticated: true,
+      expiresAt,
     },
     { headers: NO_STORE_HEADERS },
   );

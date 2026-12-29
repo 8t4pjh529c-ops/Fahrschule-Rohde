@@ -2,8 +2,8 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 
 export const ADMIN_SESSION_COOKIE_NAME = "rohde_admin_session";
+export const ADMIN_SESSION_TTL_SECONDS = 5 * 60; // 5 minutes
 
-const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 const MAX_FAILED_ATTEMPTS = 8;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 
@@ -52,39 +52,39 @@ function signExpiry(expSeconds: number, secret: string): string {
     .digest("hex");
 }
 
-function createSignedSessionToken(): string | null {
+function createSignedSessionToken(): { token: string; expiresAt: number } | null {
   const secret = getSessionSecret();
   if (!secret) {
     return null;
   }
-  const expSeconds = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+  const expSeconds = Math.floor(Date.now() / 1000) + ADMIN_SESSION_TTL_SECONDS;
   const sig = signExpiry(expSeconds, secret);
-  return `${expSeconds}.${sig}`;
+  return { token: `${expSeconds}.${sig}`, expiresAt: expSeconds * 1000 };
 }
 
-function verifySignedSessionToken(token: string | undefined): boolean {
+function getVerifiedSessionExpiryMs(token: string | undefined): number | null {
   if (!token) {
-    return false;
+    return null;
   }
   const secret = getSessionSecret();
   if (!secret) {
-    return false;
+    return null;
   }
 
   const parts = token.split(".");
   if (parts.length !== 2) {
-    return false;
+    return null;
   }
 
   const [expRaw, providedSig] = parts;
   if (!/^\d+$/.test(expRaw) || !/^[0-9a-f]{64}$/i.test(providedSig)) {
-    return false;
+    return null;
   }
 
   const expSeconds = Number(expRaw);
   const nowSeconds = Math.floor(Date.now() / 1000);
   if (!Number.isSafeInteger(expSeconds) || expSeconds <= nowSeconds) {
-    return false;
+    return null;
   }
 
   const expectedSig = signExpiry(expSeconds, secret);
@@ -92,10 +92,12 @@ function verifySignedSessionToken(token: string | undefined): boolean {
   const expectedBuf = Buffer.from(expectedSig, "hex");
 
   if (providedBuf.length !== expectedBuf.length) {
-    return false;
+    return null;
   }
 
-  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+  return crypto.timingSafeEqual(providedBuf, expectedBuf)
+    ? expSeconds * 1000
+    : null;
 }
 
 export function isAdminConfigured(): boolean {
@@ -184,22 +186,23 @@ export function getClientIp(request: Request): string {
   return "unknown";
 }
 
-export async function createAdminSessionCookie(): Promise<boolean> {
-  const token = createSignedSessionToken();
-  if (!token) {
-    return false;
+export async function createAdminSessionCookie(): Promise<number | null> {
+  const created = createSignedSessionToken();
+  if (!created) {
+    return null;
   }
 
   const cookieStore = await cookies();
-  cookieStore.set(ADMIN_SESSION_COOKIE_NAME, token, {
+  // Session cookie (no maxAge/expires) so closing the browser automatically clears it;
+  // server-side HMAC token additionally enforces the strict 5-minute TTL.
+  cookieStore.set(ADMIN_SESSION_COOKIE_NAME, created.token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_TTL_SECONDS,
   });
 
-  return true;
+  return created.expiresAt;
 }
 
 export async function clearAdminSessionCookie(): Promise<void> {
@@ -240,12 +243,16 @@ export function isSameOriginRequest(request: Request): boolean {
   }
 }
 
-export async function isAdminAuthenticated(): Promise<boolean> {
+export async function getAdminSessionExpiryMs(): Promise<number | null> {
   if (!isAdminConfigured()) {
-    return false;
+    return null;
   }
 
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE_NAME)?.value;
-  return verifySignedSessionToken(token);
+  return getVerifiedSessionExpiryMs(token);
+}
+
+export async function isAdminAuthenticated(): Promise<boolean> {
+  return (await getAdminSessionExpiryMs()) !== null;
 }

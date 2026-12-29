@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -8,6 +8,7 @@ import {
   Calendar,
   Car,
   CheckCircle2,
+  Clock,
   Eye,
   EyeOff,
   HelpCircle,
@@ -52,8 +53,19 @@ interface ToastState {
 
 interface AuthStatusResponse {
   authenticated: boolean;
+  expiresAt?: number | null;
   configured: boolean;
   supabaseConfigured: boolean;
+}
+
+const SESSION_WARNING_THRESHOLD_SECONDS = 60;
+const FALLBACK_SESSION_DURATION_MS = 5 * 60 * 1000;
+
+function formatCountdown(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
 function sanitizeContentForSave(content: SiteContent): SiteContent {
@@ -102,7 +114,17 @@ export function AdminDashboard() {
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [isLoadingRegistrations, setIsLoadingRegistrations] = useState(false);
 
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [isExtendingSession, setIsExtendingSession] = useState(false);
+  const autoLogoutTriggeredRef = useRef(false);
+  const authenticatedRef = useRef(false);
+
   const [toast, setToast] = useState<ToastState | null>(null);
+
+  useEffect(() => {
+    authenticatedRef.current = authenticated;
+  }, [authenticated]);
 
   const showToast = useCallback((type: "success" | "error", message: string) => {
     setToast({ type, message });
@@ -201,7 +223,16 @@ export function AdminDashboard() {
         setAuthenticated(Boolean(data.authenticated));
         setSupabaseConfigured(Boolean(data.supabaseConfigured));
         if (data.authenticated) {
+          const exp =
+            typeof data.expiresAt === "number"
+              ? data.expiresAt
+              : Date.now() + FALLBACK_SESSION_DURATION_MS;
+          setSessionExpiresAt(exp);
+          setRemainingSeconds(Math.max(0, Math.ceil((exp - Date.now()) / 1000)));
           void loadWorkspaceData();
+        } else {
+          setSessionExpiresAt(null);
+          setRemainingSeconds(null);
         }
       } catch {
         if (!active) return;
@@ -240,6 +271,7 @@ export function AdminDashboard() {
         ok?: boolean;
         error?: string;
         authenticated?: boolean;
+        expiresAt?: number;
         supabaseConfigured?: boolean;
       };
       if (!response.ok || !data.ok) {
@@ -247,6 +279,13 @@ export function AdminDashboard() {
         return;
       }
       setPassword("");
+      autoLogoutTriggeredRef.current = false;
+      const exp =
+        typeof data.expiresAt === "number"
+          ? data.expiresAt
+          : Date.now() + FALLBACK_SESSION_DURATION_MS;
+      setSessionExpiresAt(exp);
+      setRemainingSeconds(Math.max(0, Math.ceil((exp - Date.now()) / 1000)));
       setAuthenticated(true);
       if (typeof data.supabaseConfigured === "boolean") {
         setSupabaseConfigured(data.supabaseConfigured);
@@ -259,15 +298,99 @@ export function AdminDashboard() {
     }
   }
 
-  async function handleLogout() {
+  const handleLogout = useCallback(async (reasonMessage?: string) => {
     try {
-      await fetch("/api/admin/login", { method: "DELETE" });
+      await fetch("/api/admin/logout", { method: "POST", keepalive: true });
     } finally {
       setAuthenticated(false);
+      setSessionExpiresAt(null);
+      setRemainingSeconds(null);
       setRegistrations([]);
       setToast(null);
+      if (reasonMessage) {
+        setLoginError(reasonMessage);
+      }
     }
-  }
+  }, []);
+
+  const handleExtendSession = useCallback(async () => {
+    if (isExtendingSession) return;
+    setIsExtendingSession(true);
+    try {
+      const response = await fetch("/api/admin/login", { method: "PUT" });
+      const data = (await response.json()) as {
+        ok?: boolean;
+        expiresAt?: number;
+        error?: string;
+      };
+      if (!response.ok || !data.ok) {
+        await handleLogout(
+          data.error ??
+            "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
+        );
+        return;
+      }
+      autoLogoutTriggeredRef.current = false;
+      const nextExp =
+        typeof data.expiresAt === "number"
+          ? data.expiresAt
+          : Date.now() + FALLBACK_SESSION_DURATION_MS;
+      setSessionExpiresAt(nextExp);
+      setRemainingSeconds(
+        Math.max(0, Math.ceil((nextExp - Date.now()) / 1000)),
+      );
+      showToast("success", "Sitzung um 5 Minuten verlängert.");
+    } catch {
+      showToast("error", "Sitzung konnte nicht verlängert werden.");
+    } finally {
+      setIsExtendingSession(false);
+    }
+  }, [handleLogout, isExtendingSession, showToast]);
+
+  // Automatically log out when closing the tab/window or leaving /admin
+  useEffect(() => {
+    if (!authenticated) return;
+
+    const sendLogoutBeacon = () => {
+      if (!authenticatedRef.current) return;
+      authenticatedRef.current = false;
+      if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+        navigator.sendBeacon("/api/admin/logout");
+      } else {
+        void fetch("/api/admin/logout", { method: "POST", keepalive: true });
+      }
+    };
+
+    window.addEventListener("pagehide", sendLogoutBeacon);
+    return () => {
+      window.removeEventListener("pagehide", sendLogoutBeacon);
+      sendLogoutBeacon();
+    };
+  }, [authenticated]);
+
+  // Strict 5-minute countdown with 60-second warning & automatic logout at 0:00
+  useEffect(() => {
+    if (!authenticated || !sessionExpiresAt) return;
+
+    const tick = () => {
+      const secsLeft = Math.ceil((sessionExpiresAt - Date.now()) / 1000);
+      if (secsLeft <= 0) {
+        setRemainingSeconds(0);
+        if (!autoLogoutTriggeredRef.current) {
+          autoLogoutTriggeredRef.current = true;
+          void handleLogout(
+            "Du wurdest aus Sicherheitsgründen nach 5 Minuten automatisch abgemeldet.",
+          );
+        }
+        return;
+      }
+      setRemainingSeconds(secsLeft);
+    };
+
+    tick();
+    const intervalId = window.setInterval(tick, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [authenticated, sessionExpiresAt, handleLogout]);
 
   async function handleSaveContent() {
     setIsSavingContent(true);
@@ -590,12 +713,30 @@ export function AdminDashboard() {
               Website ↗
             </a>
 
+            {remainingSeconds !== null && (
+              <button
+                type="button"
+                onClick={() => {
+                  void handleExtendSession();
+                }}
+                title="Klicken, um Sitzung um 5 Minuten zu verlängern"
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold tabular-nums transition-colors ${
+                  remainingSeconds <= SESSION_WARNING_THRESHOLD_SECONDS
+                    ? "border-[#FE7D21] bg-[#FE7D21]/20 text-[#FE7D21]"
+                    : "border-[#ECF0F1]/20 text-[#ECF0F1]/85 hover:border-[#FE7D21] hover:text-[#FFFFFF]"
+                }`}
+              >
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                {formatCountdown(remainingSeconds)}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
                 void handleLogout();
               }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#ECF0F1]/20 px-3.5 py-2 text-xs font-semibold text-[#ECF0F1] transition-colors hover:border-red-400/50 hover:bg-red-500/20 hover:text-red-200"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#ECF0F1]/20 px-3.5 py-2 text-xs font-semibold text-[#ECF0F1] transition-colors hover:border-red-400/50 hover:bg-red-500/20 hover:text-red-200"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               Abmelden
@@ -734,6 +875,83 @@ export function AdminDashboard() {
           />
         )}
       </main>
+
+      {/* 5-Minute Session Timeout Warning Modal (appears at <= 60s remaining) */}
+      {remainingSeconds !== null &&
+        remainingSeconds > 0 &&
+        remainingSeconds <= SESSION_WARNING_THRESHOLD_SECONDS && (
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="session-timeout-title"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#111111]/70 px-4 backdrop-blur-xs"
+          >
+            <div className="w-full max-w-md rounded-[28px] border border-[#111111]/15 bg-[#FFFFFF] p-6 shadow-2xl sm:p-8">
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FE7D21]/15 px-3 py-1 text-xs font-bold tracking-wider text-[#C85606] uppercase">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sitzung läuft ab
+                </span>
+                <span className="font-display text-3xl text-[#FE7D21] tabular-nums">
+                  {formatCountdown(remainingSeconds)}
+                </span>
+              </div>
+
+              <h2
+                id="session-timeout-title"
+                className="mt-4 font-display text-2xl tracking-wide text-[#111111] uppercase sm:text-3xl"
+              >
+                Noch da?
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#757575]">
+                Aus Sicherheitsgründen wirst du in{" "}
+                <strong className="font-bold text-[#111111] tabular-nums">
+                  {remainingSeconds}{" "}
+                  {remainingSeconds === 1 ? "Sekunde" : "Sekunden"}
+                </strong>{" "}
+                automatisch abgemeldet. Tippe auf{" "}
+                <strong className="font-semibold text-[#111111]">
+                  Angemeldet bleiben
+                </strong>
+                , um deine Sitzung um weitere 5 Minuten zu verlängern.
+              </p>
+
+              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={isExtendingSession}
+                  onClick={() => {
+                    void handleExtendSession();
+                  }}
+                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FE7D21] px-5 py-3 text-xs font-bold tracking-wider text-[#FFFFFF] uppercase transition-colors hover:bg-[#E56910] disabled:opacity-60"
+                >
+                  {isExtendingSession ? (
+                    <>
+                      <RefreshCw
+                        className="h-3.5 w-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                      Verlängert...
+                    </>
+                  ) : (
+                    <>Angemeldet bleiben (+5 Min.)</>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleLogout();
+                  }}
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#111111]/15 bg-[#ECF0F1] px-4 py-3 text-xs font-semibold text-[#111111] transition-colors hover:bg-[#E2E7E9]"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  Abmelden
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
     </div>
   );
 }
