@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import {
   Calendar,
-  CalendarClock,
   Check,
   CheckCircle2,
   Circle,
@@ -30,15 +29,12 @@ import {
   CHECKLIST_ITEMS,
   PRIORITY_META,
   STATUS_META,
-  addDaysIsoLocal,
   buildMailtoHref,
   buildTelHref,
   buildWhatsAppHref,
   countChecklistDone,
   formatBirthDateWithAge,
   formatDateTime,
-  formatShortDate,
-  getFollowUpState,
 } from "@/components/admin/ticket-utils";
 
 export interface TicketPatchPayload {
@@ -69,7 +65,6 @@ export function TicketDetailPanel({
 
   const checklistDone = countChecklistDone(ticket.checklist);
   const checklistPct = Math.round((checklistDone / CHECKLIST_ITEMS.length) * 100);
-  const followUpState = getFollowUpState(ticket.follow_up_date, ticket.status);
 
   async function handleAddNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -234,119 +229,37 @@ export function TicketDetailPanel({
         </div>
       </div>
 
-      {/* Priority & Follow-up Row */}
-      <div className="mt-4 grid gap-4 rounded-2xl border border-[#111111]/10 bg-[#ECF0F1]/40 p-4 sm:grid-cols-2">
-        <div>
-          <p className="mb-2 text-[11px] font-bold tracking-wider text-[#757575] uppercase">
-            Priorität
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {TICKET_PRIORITIES.map((prio) => {
-              const active = ticket.priority === prio;
-              return (
-                <button
-                  key={prio}
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => {
-                    if (!active) {
-                      void onPatch(
-                        { id: ticket.id, priority: prio },
-                        `Priorität auf „${PRIORITY_META[prio].label}“ gesetzt.`,
-                      );
-                    }
-                  }}
-                  className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                    active
-                      ? "border-[#111111] bg-[#111111] text-[#FFFFFF]"
-                      : "border-[#111111]/12 bg-[#FFFFFF] text-[#111111] hover:border-[#FE7D21]"
-                  }`}
-                >
-                  {PRIORITY_META[prio].label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <label
-              htmlFor={`followup-${ticket.id}`}
-              className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#757575] uppercase"
-            >
-              <CalendarClock className="h-3.5 w-3.5 text-[#FE7D21]" aria-hidden="true" />
-              Wiedervorlage
-            </label>
-            {followUpState === "overdue" && (
-              <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-[#FFFFFF] uppercase">
-                Überfällig
-              </span>
-            )}
-            {followUpState === "today" && (
-              <span className="rounded-full bg-[#FE7D21] px-2 py-0.5 text-[10px] font-bold text-[#FFFFFF] uppercase">
-                Heute fällig
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              id={`followup-${ticket.id}`}
-              type="date"
-              disabled={isBusy}
-              value={ticket.follow_up_date ?? ""}
-              onChange={(e) => {
-                void onPatch(
-                  { id: ticket.id, follow_up_date: e.target.value || null },
-                  e.target.value
-                    ? `Wiedervorlage auf ${formatShortDate(e.target.value)} gesetzt.`
-                    : "Wiedervorlage entfernt.",
-                );
-              }}
-              className="h-9 rounded-xl border border-[#111111]/15 bg-[#FFFFFF] px-3 text-xs font-semibold text-[#111111] tabular-nums focus:border-[#FE7D21] focus:outline-none"
-            />
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() =>
-                void onPatch(
-                  { id: ticket.id, follow_up_date: addDaysIsoLocal(1) },
-                  "Wiedervorlage auf morgen gesetzt.",
-                )
-              }
-              className="cursor-pointer rounded-full border border-[#111111]/12 bg-[#FFFFFF] px-2.5 py-1.5 text-[11px] font-semibold text-[#111111] hover:border-[#FE7D21]"
-            >
-              Morgen
-            </button>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() =>
-                void onPatch(
-                  { id: ticket.id, follow_up_date: addDaysIsoLocal(3) },
-                  "Wiedervorlage auf +3 Tage gesetzt.",
-                )
-              }
-              className="cursor-pointer rounded-full border border-[#111111]/12 bg-[#FFFFFF] px-2.5 py-1.5 text-[11px] font-semibold text-[#111111] hover:border-[#FE7D21]"
-            >
-              +3 Tage
-            </button>
-            {ticket.follow_up_date && (
+      {/* Priority Row */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#111111]/10 bg-[#ECF0F1]/40 px-4 py-3">
+        <p className="text-[11px] font-bold tracking-wider text-[#757575] uppercase">
+          Priorität
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {TICKET_PRIORITIES.map((prio) => {
+            const active = ticket.priority === prio;
+            return (
               <button
+                key={prio}
                 type="button"
                 disabled={isBusy}
-                onClick={() =>
-                  void onPatch(
-                    { id: ticket.id, follow_up_date: null },
-                    "Wiedervorlage entfernt.",
-                  )
-                }
-                className="cursor-pointer text-[11px] font-semibold text-[#757575] underline hover:text-red-600"
+                onClick={() => {
+                  if (!active) {
+                    void onPatch(
+                      { id: ticket.id, priority: prio },
+                      `Priorität auf „${PRIORITY_META[prio].label}“ gesetzt.`,
+                    );
+                  }
+                }}
+                className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  active
+                    ? "border-[#111111] bg-[#111111] text-[#FFFFFF]"
+                    : "border-[#111111]/12 bg-[#FFFFFF] text-[#111111] hover:border-[#FE7D21]"
+                }`}
               >
-                Leeren
+                {PRIORITY_META[prio].label}
               </button>
-            )}
-          </div>
+            );
+          })}
         </div>
       </div>
 

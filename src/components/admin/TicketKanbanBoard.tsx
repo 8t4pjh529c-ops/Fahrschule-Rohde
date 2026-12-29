@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarClock,
   FileCheck2,
   Flag,
 } from "lucide-react";
@@ -17,8 +16,6 @@ import {
   PRIORITY_META,
   STATUS_META,
   countChecklistDone,
-  formatShortDate,
-  getFollowUpState,
 } from "@/components/admin/ticket-utils";
 
 const KANBAN_COLUMNS: RegistrationStatus[] = [
@@ -109,10 +106,6 @@ export function TicketKanbanBoard({
                 ) : (
                   columnTickets.map((item) => {
                     const doneCount = countChecklistDone(item.checklist);
-                    const followUpState = getFollowUpState(
-                      item.follow_up_date,
-                      item.status,
-                    );
 
                     return (
                       <article
@@ -165,24 +158,6 @@ export function TicketKanbanBoard({
                               />
                               {doneCount}/{CHECKLIST_ITEMS.length}
                             </span>
-
-                            {item.follow_up_date && (
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold tabular-nums ${
-                                  followUpState === "overdue"
-                                    ? "bg-red-600 text-[#FFFFFF]"
-                                    : followUpState === "today"
-                                      ? "bg-[#FE7D21] text-[#FFFFFF]"
-                                      : "bg-[#ECF0F1] text-[#555555]"
-                                }`}
-                              >
-                                <CalendarClock
-                                  className="h-3 w-3"
-                                  aria-hidden="true"
-                                />
-                                {formatShortDate(item.follow_up_date)}
-                              </span>
-                            )}
                           </div>
                         </button>
 

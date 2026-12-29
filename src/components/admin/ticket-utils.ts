@@ -131,30 +131,6 @@ export function getTodayIsoLocal(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function addDaysIsoLocal(days: number): string {
-  const now = new Date();
-  now.setDate(now.getDate() + days);
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-export type FollowUpState = "none" | "overdue" | "today" | "upcoming";
-
-export function getFollowUpState(
-  followUpDate: string | null,
-  status: RegistrationStatus,
-): FollowUpState {
-  if (!followUpDate || status === "angemeldet" || status === "archiviert") {
-    return "none";
-  }
-  const today = getTodayIsoLocal();
-  if (followUpDate < today) return "overdue";
-  if (followUpDate === today) return "today";
-  return "upcoming";
-}
-
 export function buildTelHref(phone: string): string {
   const cleaned = phone.replace(/[^\d+]/g, "");
   return `tel:${cleaned || phone}`;
@@ -220,7 +196,6 @@ export function exportTicketsToCsv(tickets: RegistrationRecord[]): void {
     "Klasse",
     "Ferienkurs",
     "Wunsch-Start",
-    "Wiedervorlage",
     "Unterlagen",
     "Notizen",
     "Eingegangen",
@@ -238,7 +213,6 @@ export function exportTicketsToCsv(tickets: RegistrationRecord[]): void {
     item.license_class_label,
     item.holiday_course,
     item.start_month,
-    formatShortDate(item.follow_up_date),
     `${countChecklistDone(item.checklist)}/4`,
     item.notes || item.activity_log.map((a) => a.text).join(" | "),
     formatDateTime(item.created_at),

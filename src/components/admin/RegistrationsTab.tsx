@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import {
-  CalendarClock,
   Columns3,
   Database,
   Download,
@@ -25,8 +24,6 @@ import {
   STATUS_META,
   countChecklistDone,
   exportTicketsToCsv,
-  formatShortDate,
-  getFollowUpState,
 } from "@/components/admin/ticket-utils";
 import {
   TicketDetailPanel,
@@ -36,7 +33,7 @@ import { TicketKanbanBoard } from "@/components/admin/TicketKanbanBoard";
 
 export type RegistrationFilter = "alle" | RegistrationStatus;
 type ViewMode = "inbox" | "kanban";
-type SortMode = "newest" | "priority" | "followup";
+type SortMode = "newest" | "priority";
 
 interface RegistrationsTabProps {
   registrations: RegistrationRecord[];
@@ -62,7 +59,6 @@ export function RegistrationsTab({
   const [priorityFilter, setPriorityFilter] = useState<"alle" | TicketPriority>(
     "alle",
   );
-  const [dueOnly, setDueOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortMode>("newest");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -76,11 +72,10 @@ export function RegistrationsTab({
     const unterlagen = registrations.filter(
       (r) => r.status === "unterlagen",
     ).length;
-    const due = registrations.filter((r) => {
-      const state = getFollowUpState(r.follow_up_date, r.status);
-      return state === "overdue" || state === "today";
-    }).length;
-    return { open, neu, unterlagen, due };
+    const angemeldet = registrations.filter(
+      (r) => r.status === "angemeldet",
+    ).length;
+    return { open, neu, unterlagen, angemeldet };
   }, [registrations]);
 
   const statusCounts = useMemo(() => {
@@ -106,10 +101,6 @@ export function RegistrationsTab({
       if (priorityFilter !== "alle" && item.priority !== priorityFilter) {
         return false;
       }
-      if (dueOnly) {
-        const state = getFollowUpState(item.follow_up_date, item.status);
-        if (state !== "overdue" && state !== "today") return false;
-      }
       if (q) {
         const haystack = [
           item.booking_ref,
@@ -133,21 +124,9 @@ export function RegistrationsTab({
           PRIORITY_META[b.priority].weight - PRIORITY_META[a.priority].weight;
         if (diff !== 0) return diff;
       }
-      if (sortBy === "followup") {
-        const aDate = a.follow_up_date ?? "9999-12-31";
-        const bDate = b.follow_up_date ?? "9999-12-31";
-        if (aDate !== bDate) return aDate.localeCompare(bDate);
-      }
       return b.created_at.localeCompare(a.created_at);
     });
-  }, [
-    registrations,
-    statusFilter,
-    priorityFilter,
-    dueOnly,
-    searchQuery,
-    sortBy,
-  ]);
+  }, [registrations, statusFilter, priorityFilter, searchQuery, sortBy]);
 
   const activeTicket =
     filteredTickets.find((t) => t.id === selectedId) ??
@@ -220,8 +199,8 @@ export function RegistrationsTab({
             Anmeldungen &amp; Ticketsystem
           </h2>
           <p className="mt-1 text-sm text-[#757575]">
-            Tickets priorisieren, Unterlagen abhaken, Wiedervorlagen planen und
-            direkt per WhatsApp oder E-Mail antworten.
+            Tickets priorisieren, Unterlagen abhaken und direkt per WhatsApp
+            oder E-Mail antworten.
           </p>
         </div>
 
@@ -335,24 +314,14 @@ export function RegistrationsTab({
             {stats.unterlagen}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setDueOnly((prev) => !prev)}
-          className={`cursor-pointer rounded-2xl border px-4 py-3.5 text-left transition-colors ${
-            dueOnly
-              ? "border-[#FE7D21] bg-[#FE7D21] text-[#FFFFFF]"
-              : "border-[#111111]/10 bg-[#FFFFFF] text-[#111111] hover:border-[#FE7D21]"
-          }`}
-        >
-          <p
-            className={`text-[11px] font-bold tracking-wider uppercase ${
-              dueOnly ? "text-[#FFFFFF]/90" : "text-[#757575]"
-            }`}
-          >
-            Wiedervorlage fällig
+        <div className="rounded-2xl border border-emerald-500/25 bg-[#FFFFFF] px-4 py-3.5">
+          <p className="text-[11px] font-bold tracking-wider text-emerald-700 uppercase">
+            Angemeldet
           </p>
-          <p className="mt-1 font-display text-3xl tabular-nums">{stats.due}</p>
-        </button>
+          <p className="mt-1 font-display text-3xl text-emerald-700 tabular-nums">
+            {stats.angemeldet}
+          </p>
+        </div>
       </div>
 
       {/* Search, Status Pills, Priority & Sort */}
@@ -395,7 +364,6 @@ export function RegistrationsTab({
             >
               <option value="newest">Sortierung: Neueste</option>
               <option value="priority">Sortierung: Priorität</option>
-              <option value="followup">Sortierung: Wiedervorlage</option>
             </select>
           </div>
         </div>
@@ -481,10 +449,6 @@ export function RegistrationsTab({
             {filteredTickets.map((item) => {
               const isSelected = activeTicket?.id === item.id;
               const doneCount = countChecklistDone(item.checklist);
-              const followUpState = getFollowUpState(
-                item.follow_up_date,
-                item.status,
-              );
 
               return (
                 <button
@@ -535,21 +499,6 @@ export function RegistrationsTab({
                       />
                       {doneCount}/{CHECKLIST_ITEMS.length}
                     </span>
-
-                    {item.follow_up_date && (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold tabular-nums ${
-                          followUpState === "overdue"
-                            ? "bg-red-600 text-[#FFFFFF]"
-                            : followUpState === "today"
-                              ? "bg-[#FE7D21] text-[#FFFFFF]"
-                              : "bg-[#ECF0F1] text-[#555555]"
-                        }`}
-                      >
-                        <CalendarClock className="h-3 w-3" aria-hidden="true" />
-                        {formatShortDate(item.follow_up_date)}
-                      </span>
-                    )}
                   </div>
                 </button>
               );
