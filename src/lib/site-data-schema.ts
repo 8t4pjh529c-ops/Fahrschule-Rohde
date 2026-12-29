@@ -328,6 +328,7 @@ export interface RegistrationRecord {
   notes: string;
   created_at: string;
   updated_at: string;
+  deleted_at: string | null;
 }
 
 export const PublicRegistrationInputSchema = z.object({
@@ -375,6 +376,7 @@ export const RegistrationUpdateSchema = z
     checklist: TicketChecklistSchema.optional(),
     notes: z.string().trim().max(2000).optional(),
     addNote: z.string().trim().min(1).max(1500).optional(),
+    restore: z.boolean().optional(),
   })
   .refine(
     (value) =>
@@ -383,7 +385,8 @@ export const RegistrationUpdateSchema = z
       value.follow_up_date !== undefined ||
       value.checklist !== undefined ||
       value.notes !== undefined ||
-      value.addNote !== undefined,
+      value.addNote !== undefined ||
+      value.restore === true,
     { message: "Mindestens ein Feld muss aktualisiert werden." },
   );
 

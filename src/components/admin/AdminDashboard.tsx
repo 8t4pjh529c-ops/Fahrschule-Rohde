@@ -253,7 +253,9 @@ export function AdminDashboard() {
   );
 
   const newRegistrationsCount = useMemo(
-    () => registrations.filter((item) => item.status === "neu").length,
+    () =>
+      registrations.filter((item) => item.status === "neu" && !item.deleted_at)
+        .length,
     [registrations],
   );
 

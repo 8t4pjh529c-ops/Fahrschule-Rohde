@@ -10,7 +10,9 @@ import {
   Inbox,
   LayoutList,
   RefreshCw,
+  RotateCcw,
   Search,
+  Trash2,
 } from "lucide-react";
 import {
   REGISTRATION_STATUSES,
@@ -24,6 +26,7 @@ import {
   STATUS_META,
   countChecklistDone,
   exportTicketsToCsv,
+  formatDateTime,
 } from "@/components/admin/ticket-utils";
 import {
   TicketDetailPanel,
@@ -32,8 +35,16 @@ import {
 import { TicketKanbanBoard } from "@/components/admin/TicketKanbanBoard";
 
 export type RegistrationFilter = "alle" | RegistrationStatus;
-type ViewMode = "inbox" | "kanban";
+type ViewMode = "inbox" | "kanban" | "trash";
 type SortMode = "newest" | "priority";
+
+function getRemainingTrashDays(deletedAt: string | null): number {
+  if (!deletedAt) return 30;
+  const deletedMs = new Date(deletedAt).getTime();
+  if (Number.isNaN(deletedMs)) return 30;
+  const expiresMs = deletedMs + 30 * 24 * 60 * 60 * 1000;
+  return Math.max(0, Math.ceil((expiresMs - Date.now()) / (24 * 60 * 60 * 1000)));
+}
 
 interface RegistrationsTabProps {
   registrations: RegistrationRecord[];
@@ -63,40 +74,60 @@ export function RegistrationsTab({
   const [sortBy, setSortBy] = useState<SortMode>("newest");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
+  const [confirmPermanentId, setConfirmPermanentId] = useState<string | null>(
+    null,
+  );
+
+  const activeRegistrations = useMemo(
+    () => registrations.filter((r) => !r.deleted_at),
+    [registrations],
+  );
+
+  const trashedRegistrations = useMemo(
+    () =>
+      registrations
+        .filter((r) => Boolean(r.deleted_at))
+        .sort((a, b) =>
+          (b.deleted_at ?? b.updated_at).localeCompare(
+            a.deleted_at ?? a.updated_at,
+          ),
+        ),
+    [registrations],
+  );
 
   const stats = useMemo(() => {
-    const open = registrations.filter(
+    const open = activeRegistrations.filter(
       (r) => r.status !== "angemeldet" && r.status !== "archiviert",
     ).length;
-    const neu = registrations.filter((r) => r.status === "neu").length;
-    const unterlagen = registrations.filter(
+    const neu = activeRegistrations.filter((r) => r.status === "neu").length;
+    const unterlagen = activeRegistrations.filter(
       (r) => r.status === "unterlagen",
     ).length;
-    const angemeldet = registrations.filter(
+    const angemeldet = activeRegistrations.filter(
       (r) => r.status === "angemeldet",
     ).length;
     return { open, neu, unterlagen, angemeldet };
-  }, [registrations]);
+  }, [activeRegistrations]);
 
   const statusCounts = useMemo(() => {
     const map: Record<RegistrationFilter, number> = {
-      alle: registrations.length,
+      alle: activeRegistrations.length,
       neu: 0,
       kontaktiert: 0,
       unterlagen: 0,
       angemeldet: 0,
       archiviert: 0,
     };
-    for (const r of registrations) {
+    for (const r of activeRegistrations) {
       map[r.status] += 1;
     }
     return map;
-  }, [registrations]);
+  }, [activeRegistrations]);
 
   const filteredTickets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    const list = registrations.filter((item) => {
+    const list = activeRegistrations.filter((item) => {
       if (statusFilter !== "alle" && item.status !== statusFilter) return false;
       if (priorityFilter !== "alle" && item.priority !== priorityFilter) {
         return false;
@@ -126,7 +157,7 @@ export function RegistrationsTab({
       }
       return b.created_at.localeCompare(a.created_at);
     });
-  }, [registrations, statusFilter, priorityFilter, searchQuery, sortBy]);
+  }, [activeRegistrations, statusFilter, priorityFilter, searchQuery, sortBy]);
 
   const activeTicket =
     filteredTickets.find((t) => t.id === selectedId) ??
@@ -166,25 +197,89 @@ export function RegistrationsTab({
     }
   }
 
-  async function handleDelete(id: string): Promise<void> {
+  async function handleMoveToTrash(id: string): Promise<void> {
     setIsMutating(true);
     try {
       const response = await fetch(
         `/api/admin/registrations?id=${encodeURIComponent(id)}`,
         { method: "DELETE" },
       );
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !data.ok) {
-        onNotify("error", data.error ?? "Ticket konnte nicht gelöscht werden.");
+      const data = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        registration?: RegistrationRecord;
+      };
+      if (!response.ok || !data.ok || !data.registration) {
+        onNotify(
+          "error",
+          data.error ?? "Ticket konnte nicht in den Papierkorb verschoben werden.",
+        );
         return;
       }
-      onDeleted(id);
+      onUpdated(data.registration);
       if (selectedId === id) {
         setSelectedId(null);
       }
-      onNotify("success", "Ticket wurde dauerhaft gelöscht.");
+      onNotify(
+        "success",
+        "Ticket in den Papierkorb verschoben (30 Tage wiederherstellbar).",
+      );
     } catch {
-      onNotify("error", "Netzwerkfehler beim Löschen des Tickets.");
+      onNotify("error", "Netzwerkfehler beim Verschieben in den Papierkorb.");
+    } finally {
+      setIsMutating(false);
+    }
+  }
+
+  async function handleRestoreFromTrash(id: string): Promise<void> {
+    setIsMutating(true);
+    try {
+      const response = await fetch("/api/admin/registrations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, restore: true }),
+      });
+      const data = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        registration?: RegistrationRecord;
+      };
+      if (!response.ok || !data.ok || !data.registration) {
+        onNotify(
+          "error",
+          data.error ?? "Ticket konnte nicht wiederhergestellt werden.",
+        );
+        return;
+      }
+      onUpdated(data.registration);
+      onNotify(
+        "success",
+        `Ticket ${data.registration.booking_ref} wurde wiederhergestellt.`,
+      );
+    } catch {
+      onNotify("error", "Netzwerkfehler beim Wiederherstellen des Tickets.");
+    } finally {
+      setIsMutating(false);
+    }
+  }
+
+  async function handlePermanentDelete(id: string): Promise<void> {
+    setIsMutating(true);
+    try {
+      const response = await fetch(
+        `/api/admin/registrations?id=${encodeURIComponent(id)}&permanent=true`,
+        { method: "DELETE" },
+      );
+      const data = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !data.ok) {
+        onNotify("error", data.error ?? "Endgültiges Löschen fehlgeschlagen.");
+        return;
+      }
+      onDeleted(id);
+      setConfirmPermanentId(null);
+      onNotify("success", "Ticket wurde endgültig gelöscht.");
+    } catch {
+      onNotify("error", "Netzwerkfehler beim endgültigen Löschen.");
     } finally {
       setIsMutating(false);
     }
@@ -230,6 +325,29 @@ export function RegistrationsTab({
             >
               <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
               Kanban
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("trash")}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                viewMode === "trash"
+                  ? "bg-red-600 text-[#FFFFFF]"
+                  : "text-[#111111] hover:bg-red-50 hover:text-red-700"
+              }`}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Papierkorb
+              {trashedRegistrations.length > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                    viewMode === "trash"
+                      ? "bg-[#FFFFFF]/20 text-[#FFFFFF]"
+                      : "bg-red-100 text-red-700"
+                  }`}
+                >
+                  {trashedRegistrations.length}
+                </span>
+              )}
             </button>
           </div>
 
@@ -324,7 +442,8 @@ export function RegistrationsTab({
         </div>
       </div>
 
-      {/* Search, Status Pills, Priority & Sort */}
+      {/* Search, Status Pills, Priority & Sort (hidden in Papierkorb view) */}
+      {viewMode !== "trash" && (
       <div className="space-y-3 rounded-[24px] border border-[#111111]/10 bg-[#FFFFFF] p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative flex-1">
@@ -407,11 +526,114 @@ export function RegistrationsTab({
           </div>
         )}
       </div>
+      )}
 
-      {/* Main Content Area: Split-View Inbox OR Kanban Board */}
+      {/* Main Content Area: Papierkorb OR Split-View Inbox OR Kanban Board */}
       {isLoading && registrations.length === 0 ? (
         <div className="rounded-[24px] border border-[#111111]/10 bg-[#FFFFFF] p-12 text-center text-sm text-[#757575]">
           Tickets werden geladen...
+        </div>
+      ) : viewMode === "trash" ? (
+        <div className="space-y-4">
+          <div className="rounded-[24px] border border-red-200 bg-red-50/70 px-5 py-4 text-xs leading-relaxed text-red-900">
+            <strong className="font-bold">30-Tage-Papierkorb:</strong> Gelöschte
+            Anmeldungen bleiben hier 30 Tage gespeichert, damit du versehentlich
+            gelöschte Tickets jederzeit wiederherstellen kannst. Nach Ablauf der
+            30 Tage werden sie automatisch endgültig gelöscht.
+          </div>
+
+          {trashedRegistrations.length === 0 ? (
+            <div className="rounded-[24px] border border-[#111111]/10 bg-[#FFFFFF] p-12 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECF0F1] text-[#757575]">
+                <Trash2 className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <h3 className="mt-4 font-display text-xl tracking-wide text-[#111111] uppercase">
+                Papierkorb ist leer
+              </h3>
+              <p className="mt-1 text-sm text-[#757575]">
+                Aktuell befinden sich keine gelöschten Anmeldungen im Papierkorb.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {trashedRegistrations.map((item) => {
+                const daysLeft = getRemainingTrashDays(item.deleted_at);
+                const isConfirming = confirmPermanentId === item.id;
+                return (
+                  <article
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] border border-[#111111]/10 bg-[#FFFFFF] p-5"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[11px] font-semibold text-[#ECF0F1] tabular-nums">
+                          {item.booking_ref}
+                        </span>
+                        <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700 tabular-nums">
+                          Noch {daysLeft} {daysLeft === 1 ? "Tag" : "Tage"}
+                        </span>
+                        {item.deleted_at && (
+                          <span className="text-xs text-[#757575] tabular-nums">
+                            Gelöscht am {formatDateTime(item.deleted_at)}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-display text-xl tracking-wide text-[#111111] uppercase">
+                        {item.first_name} {item.last_name}
+                      </h3>
+                      <p className="text-xs text-[#757575]">
+                        {item.license_class_label} · {item.holiday_course} ·{" "}
+                        {item.phone} · {item.email}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isMutating}
+                        onClick={() => void handleRestoreFromTrash(item.id)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111111] px-4 py-2 text-xs font-semibold text-[#ECF0F1] transition-colors hover:bg-[#FE7D21] hover:text-[#FFFFFF] disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        Wiederherstellen
+                      </button>
+
+                      {isConfirming ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() => void handlePermanentDelete(item.id)}
+                            className="cursor-pointer rounded-full bg-red-600 px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-red-700 disabled:opacity-50"
+                          >
+                            Endgültig löschen
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() => setConfirmPermanentId(null)}
+                            className="cursor-pointer rounded-full bg-[#ECF0F1] px-3 py-2 text-xs font-semibold text-[#111111]"
+                          >
+                            Abbrechen
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isMutating}
+                          onClick={() => setConfirmPermanentId(item.id)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Sofort löschen
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
       ) : viewMode === "kanban" ? (
         <TicketKanbanBoard
@@ -513,7 +735,7 @@ export function RegistrationsTab({
                 ticket={activeTicket}
                 isBusy={isMutating}
                 onPatch={handlePatch}
-                onDelete={handleDelete}
+                onDelete={handleMoveToTrash}
               />
             ) : null}
           </div>

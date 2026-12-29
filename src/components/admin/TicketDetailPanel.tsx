@@ -403,7 +403,7 @@ export function TicketDetailPanel({
         {confirmDelete ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-red-700">
-              Ticket dauerhaft löschen?
+              In den Papierkorb verschieben? (30 Tage wiederherstellbar)
             </span>
             <button
               type="button"
@@ -413,7 +413,7 @@ export function TicketDetailPanel({
               }}
               className="cursor-pointer rounded-full bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-red-700 disabled:opacity-50"
             >
-              Ja, löschen
+              Ja, in Papierkorb
             </button>
             <button
               type="button"
@@ -431,7 +431,7 @@ export function TicketDetailPanel({
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-red-200 px-3.5 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Ticket löschen
+            In Papierkorb
           </button>
         )}
       </div>

@@ -17,9 +17,10 @@ import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase-server";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 const DeleteIdSchema = z.string().uuid("Ungültige Anmeldungs-ID.");
+const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 const REGISTRATION_SELECT_COLUMNS =
-  "id, booking_ref, status, priority, follow_up_date, checklist, activity_log, license_class_id, license_class_label, holiday_course, first_name, last_name, birth_date, email, phone, start_month, notes, created_at, updated_at";
+  "id, booking_ref, status, priority, follow_up_date, checklist, activity_log, license_class_id, license_class_label, holiday_course, first_name, last_name, birth_date, email, phone, start_month, notes, created_at, updated_at, deleted_at";
 
 const STATUS_DISPLAY_NAMES: Record<RegistrationStatus, string> = {
   neu: "Neu",
@@ -80,6 +81,10 @@ function normalizeRow(row: Record<string, unknown>): RegistrationRecord {
     notes: String(row.notes ?? ""),
     created_at: createdAt,
     updated_at: String(row.updated_at ?? createdAt),
+    deleted_at:
+      typeof row.deleted_at === "string" && row.deleted_at.length > 0
+        ? row.deleted_at
+        : null,
   };
 }
 
@@ -102,6 +107,14 @@ export async function GET() {
       { headers: NO_STORE_HEADERS },
     );
   }
+
+  // Automatically purge trashed registrations older than 30 days
+  const purgeCutoffIso = new Date(Date.now() - TRASH_RETENTION_MS).toISOString();
+  await supabase
+    .from("registrations")
+    .delete()
+    .not("deleted_at", "is", null)
+    .lt("deleted_at", purgeCutoffIso);
 
   const { data, error } = await supabase
     .from("registrations")
@@ -250,6 +263,16 @@ export async function PATCH(request: Request) {
     });
   }
 
+  if (parsed.data.restore === true && existing.deleted_at !== null) {
+    updateFields.deleted_at = null;
+    nextActivityLog.push({
+      id: crypto.randomUUID(),
+      at: nowIso,
+      type: "system",
+      text: "Aus dem Papierkorb wiederhergestellt",
+    });
+  }
+
   updateFields.activity_log = nextActivityLog.slice(-100);
 
   const { data, error } = await supabase
@@ -300,6 +323,7 @@ export async function DELETE(request: Request) {
   }
 
   const url = new URL(request.url);
+  const permanent = url.searchParams.get("permanent") === "true";
   let idCandidate: unknown = url.searchParams.get("id");
 
   if (!idCandidate) {
@@ -319,20 +343,78 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const { error } = await supabase
-    .from("registrations")
-    .delete()
-    .eq("id", parsedId.data);
+  if (permanent) {
+    // Only permanently delete records already inside the 30-day trash
+    const { error } = await supabase
+      .from("registrations")
+      .delete()
+      .eq("id", parsedId.data)
+      .not("deleted_at", "is", null);
 
-  if (error) {
+    if (error) {
+      return NextResponse.json(
+        { ok: false, error: "Endgültiges Löschen fehlgeschlagen." },
+        { status: 500, headers: NO_STORE_HEADERS },
+      );
+    }
+
     return NextResponse.json(
-      { ok: false, error: "Löschen fehlgeschlagen." },
+      { ok: true, id: parsedId.data, permanent: true },
+      { headers: NO_STORE_HEADERS },
+    );
+  }
+
+  // Soft delete: move to 30-day trash
+  const { data: existingRow, error: fetchError } = await supabase
+    .from("registrations")
+    .select(REGISTRATION_SELECT_COLUMNS)
+    .eq("id", parsedId.data)
+    .maybeSingle();
+
+  if (fetchError || !existingRow) {
+    return NextResponse.json(
+      { ok: false, error: "Ticket nicht gefunden." },
+      { status: 404, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const existing = normalizeRow(existingRow as unknown as Record<string, unknown>);
+  const nowIso = new Date().toISOString();
+  const nextLog: TicketActivityEntry[] = [
+    ...existing.activity_log,
+    {
+      id: crypto.randomUUID(),
+      at: nowIso,
+      type: "system" as const,
+      text: "In den Papierkorb verschoben (30 Tage wiederherstellbar)",
+    },
+  ].slice(-100);
+
+  const { data: trashedRow, error: trashError } = await supabase
+    .from("registrations")
+    .update({
+      deleted_at: nowIso,
+      updated_at: nowIso,
+      activity_log: nextLog,
+    })
+    .eq("id", parsedId.data)
+    .select(REGISTRATION_SELECT_COLUMNS)
+    .maybeSingle();
+
+  if (trashError || !trashedRow) {
+    return NextResponse.json(
+      { ok: false, error: "Verschieben in den Papierkorb fehlgeschlagen." },
       { status: 500, headers: NO_STORE_HEADERS },
     );
   }
 
   return NextResponse.json(
-    { ok: true, id: parsedId.data },
+    {
+      ok: true,
+      id: parsedId.data,
+      softDeleted: true,
+      registration: normalizeRow(trashedRow as unknown as Record<string, unknown>),
+    },
     { headers: NO_STORE_HEADERS },
   );
 }
