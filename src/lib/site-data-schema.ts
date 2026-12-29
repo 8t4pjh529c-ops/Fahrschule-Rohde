@@ -31,14 +31,59 @@ export const OpeningHourSchema = z.object({
   hours: z.string().trim().min(1).max(120),
 });
 
+function isSafeHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function isValidBirthDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (
+    date.getUTCFullYear() !== y ||
+    date.getUTCMonth() !== m - 1 ||
+    date.getUTCDate() !== d
+  ) {
+    return false;
+  }
+  const now = new Date();
+  let age = now.getUTCFullYear() - y;
+  const monthDiff = now.getUTCMonth() + 1 - m;
+  if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < d)) {
+    age -= 1;
+  }
+  return age >= 14 && age <= 100;
+}
+
 export const SchoolInfoSchema = z.object({
   name: z.string().trim().min(1).max(160),
   shortName: z.string().trim().min(1).max(100),
   owner: z.string().trim().min(1).max(120),
   phone: z.string().trim().min(1).max(60),
-  phoneHref: z.string().trim().min(1).max(80),
+  phoneHref: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .regex(
+      /^tel:\+?[0-9\s\-()/]+$/,
+      "Telefon-Link muss mit tel: beginnen und darf nur Ziffern enthalten.",
+    ),
   email: z.string().trim().email().max(160),
-  website: z.string().trim().min(1).max(160),
+  website: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .refine(
+      (value) => !/^(javascript|data|vbscript):/i.test(value),
+      "Ungültige Website-Adresse.",
+    ),
 });
 
 export const SiteBranchSchema = z.object({
@@ -48,7 +93,14 @@ export const SiteBranchSchema = z.object({
   postalCode: z.string().trim().min(1).max(20),
   city: z.string().trim().min(1).max(100),
   district: z.string().trim().min(1).max(120),
-  mapsUrl: z.string().trim().url().max(500),
+  mapsUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      isSafeHttpUrl,
+      "Maps-URL muss eine gültige https://- oder http://-Adresse sein.",
+    ),
   openingHours: z.array(OpeningHourSchema).max(12),
 });
 
@@ -227,6 +279,7 @@ export interface RegistrationRecord {
   holiday_course: string;
   first_name: string;
   last_name: string;
+  birth_date: string | null;
   email: string;
   phone: string;
   start_month: string;
@@ -240,6 +293,13 @@ export const PublicRegistrationInputSchema = z.object({
   holidayCourse: z.string().trim().min(1, "Bitte wähle einen Ferienkurs.").max(200),
   firstName: z.string().trim().min(1, "Bitte gib deinen Vornamen ein.").max(100),
   lastName: z.string().trim().min(1, "Bitte gib deinen Nachnamen ein.").max(100),
+  birthDate: z
+    .string()
+    .trim()
+    .refine(
+      isValidBirthDate,
+      "Bitte gib ein gültiges Geburtsdatum ein (Alter zwischen 14 und 100 Jahren).",
+    ),
   email: z.string().trim().email("Bitte gib eine gültige E-Mail-Adresse ein.").max(160),
   phone: z
     .string()

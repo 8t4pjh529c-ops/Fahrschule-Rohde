@@ -28,6 +28,7 @@ type WizardStep = 1 | 2 | 3;
 interface FormState {
   firstName: string;
   lastName: string;
+  birthDate: string;
   email: string;
   phone: string;
   startMonth: string;
@@ -49,6 +50,7 @@ const START_MONTH_OPTIONS = [
 const INITIAL_FORM: FormState = {
   firstName: "",
   lastName: "",
+  birthDate: "",
   email: "",
   phone: "",
   startMonth: START_MONTH_OPTIONS[0],
@@ -56,6 +58,32 @@ const INITIAL_FORM: FormState = {
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function formatBirthDateDe(isoDate: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
+  const [y, m, d] = isoDate.split("-");
+  return `${d}.${m}.${y}`;
+}
+
+function isPlausibleBirthDate(isoDate: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return false;
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (
+    date.getUTCFullYear() !== y ||
+    date.getUTCMonth() !== m - 1 ||
+    date.getUTCDate() !== d
+  ) {
+    return false;
+  }
+  const now = new Date();
+  let age = now.getUTCFullYear() - y;
+  const monthDiff = now.getUTCMonth() + 1 - m;
+  if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < d)) {
+    age -= 1;
+  }
+  return age >= 14 && age <= 100;
+}
 
 function RohdeWordmarkWhite() {
   return (
@@ -178,6 +206,12 @@ export function ContactOverlay() {
     if (!form.lastName.trim()) {
       nextErrors.lastName = "Bitte gib deinen Nachnamen ein.";
     }
+    if (!form.birthDate.trim()) {
+      nextErrors.birthDate = "Bitte gib dein Geburtsdatum ein.";
+    } else if (!isPlausibleBirthDate(form.birthDate.trim())) {
+      nextErrors.birthDate =
+        "Bitte gib ein gültiges Geburtsdatum ein (Mindestalter 14 Jahre).";
+    }
     if (!form.email.trim() || !EMAIL_PATTERN.test(form.email.trim())) {
       nextErrors.email = "Bitte gib eine gültige E-Mail-Adresse ein.";
     }
@@ -228,6 +262,7 @@ export function ContactOverlay() {
           holidayCourse,
           firstName: form.firstName.trim(),
           lastName: form.lastName.trim(),
+          birthDate: form.birthDate.trim(),
           email: form.email.trim(),
           phone: form.phone.trim(),
           startMonth: form.startMonth,
@@ -735,27 +770,65 @@ export function ContactOverlay() {
                             </div>
                           </div>
 
-                          <div>
-                            <label
-                              htmlFor={`${baseId}-startMonth`}
-                              className="block text-xs font-bold uppercase tracking-wider text-[#757575]"
-                            >
-                              Wunsch-Startzeitpunkt
-                            </label>
-                            <select
-                              id={`${baseId}-startMonth`}
-                              value={form.startMonth}
-                              onChange={(e) =>
-                                updateField("startMonth", e.target.value)
-                              }
-                              className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-[#ECF0F1]/55 px-3.5 text-sm font-medium text-[#111111] focus:border-[#FE7D21] focus:bg-[#FFFFFF]"
-                            >
-                              {START_MONTH_OPTIONS.map((option) => (
-                                <option key={option} value={option}>
-                                  {option}
-                                </option>
-                              ))}
-                            </select>
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                              <label
+                                htmlFor={`${baseId}-birthDate`}
+                                className="block text-xs font-bold uppercase tracking-wider text-[#757575]"
+                              >
+                                Geburtsdatum *
+                              </label>
+                              <input
+                                id={`${baseId}-birthDate`}
+                                type="date"
+                                autoComplete="bday"
+                                value={form.birthDate}
+                                max={new Date().toISOString().split("T")[0]}
+                                min="1925-01-01"
+                                onChange={(e) =>
+                                  updateField("birthDate", e.target.value)
+                                }
+                                aria-invalid={Boolean(errors.birthDate)}
+                                aria-describedby={
+                                  errors.birthDate
+                                    ? `${baseId}-birthDate-err`
+                                    : undefined
+                                }
+                                className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-[#ECF0F1]/55 px-3.5 text-sm font-medium text-[#111111] tabular-nums focus:border-[#FE7D21] focus:bg-[#FFFFFF]"
+                              />
+                              {errors.birthDate ? (
+                                <p
+                                  id={`${baseId}-birthDate-err`}
+                                  role="alert"
+                                  className="mt-1 text-xs font-medium text-red-600"
+                                >
+                                  {errors.birthDate}
+                                </p>
+                              ) : null}
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor={`${baseId}-startMonth`}
+                                className="block text-xs font-bold uppercase tracking-wider text-[#757575]"
+                              >
+                                Wunsch-Startzeitpunkt
+                              </label>
+                              <select
+                                id={`${baseId}-startMonth`}
+                                value={form.startMonth}
+                                onChange={(e) =>
+                                  updateField("startMonth", e.target.value)
+                                }
+                                className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-[#ECF0F1]/55 px-3.5 text-sm font-medium text-[#111111] focus:border-[#FE7D21] focus:bg-[#FFFFFF]"
+                              >
+                                {START_MONTH_OPTIONS.map((option) => (
+                                  <option key={option} value={option}>
+                                    {option}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
                           </div>
 
                           <div className="flex items-center justify-between gap-3 pt-2">
@@ -810,10 +883,16 @@ export function ContactOverlay() {
                               </div>
                               <div>
                                 <dt className="text-[11px] font-bold uppercase tracking-wider text-[#757575]">
-                                  Name
+                                  Name &amp; Geburtsdatum
                                 </dt>
                                 <dd className="font-medium text-[#111111]">
                                   {form.firstName} {form.lastName}
+                                  {form.birthDate ? (
+                                    <span className="text-[#757575] tabular-nums">
+                                      {" "}
+                                      · geb. {formatBirthDateDe(form.birthDate)}
+                                    </span>
+                                  ) : null}
                                 </dd>
                               </div>
                               <div>

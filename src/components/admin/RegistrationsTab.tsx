@@ -59,6 +59,22 @@ function formatDateTime(iso: string): string {
   }).format(date);
 }
 
+function formatBirthDateWithAge(isoDate: string | null | undefined): string {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    return "Nicht angegeben";
+  }
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const now = new Date();
+  let age = now.getFullYear() - y;
+  const monthDiff = now.getMonth() + 1 - m;
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < d)) {
+    age -= 1;
+  }
+  const dd = String(d).padStart(2, "0");
+  const mm = String(m).padStart(2, "0");
+  return `${dd}.${mm}.${y} (${age} J.)`;
+}
+
 function buildTelHref(phone: string): string {
   const cleaned = phone.replace(/[^\d+]/g, "");
   return `tel:${cleaned || phone}`;
@@ -187,7 +203,7 @@ function RegistrationCard({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl bg-[#ECF0F1]/70 px-4 py-3">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#757575] uppercase">
             <GraduationCap className="h-3.5 w-3.5 text-[#FE7D21]" aria-hidden="true" />
@@ -204,6 +220,14 @@ function RegistrationCard({
           </p>
           <p className="mt-1 text-sm font-semibold text-[#111111]">
             {item.holiday_course}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-[#ECF0F1]/70 px-4 py-3">
+          <p className="text-[11px] font-semibold tracking-wider text-[#757575] uppercase">
+            Geburtsdatum
+          </p>
+          <p className="mt-1 text-sm font-semibold text-[#111111] tabular-nums">
+            {formatBirthDateWithAge(item.birth_date)}
           </p>
         </div>
         <div className="rounded-2xl bg-[#ECF0F1]/70 px-4 py-3">

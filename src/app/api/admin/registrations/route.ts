@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isAdminAuthenticated, isSameOriginRequest } from "@/lib/admin-auth";
 import {
   RegistrationUpdateSchema,
   type RegistrationRecord,
@@ -33,7 +33,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from("registrations")
     .select(
-      "id, booking_ref, status, license_class_id, license_class_label, holiday_course, first_name, last_name, email, phone, start_month, notes, created_at",
+      "id, booking_ref, status, license_class_id, license_class_label, holiday_course, first_name, last_name, birth_date, email, phone, start_month, notes, created_at",
     )
     .order("created_at", { ascending: false })
     .limit(500);
@@ -42,7 +42,7 @@ export async function GET() {
     return NextResponse.json(
       {
         ok: false,
-        error: `Anmeldungen konnten nicht geladen werden: ${error.message}`,
+        error: "Anmeldungen konnten gerade nicht geladen werden.",
       },
       { status: 500, headers: NO_STORE_HEADERS },
     );
@@ -58,6 +58,13 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Ungültige Anfragequelle." },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
   const authenticated = await isAdminAuthenticated();
   if (!authenticated) {
     return NextResponse.json(
@@ -108,13 +115,13 @@ export async function PATCH(request: Request) {
     .update(updateFields)
     .eq("id", parsed.data.id)
     .select(
-      "id, booking_ref, status, license_class_id, license_class_label, holiday_course, first_name, last_name, email, phone, start_month, notes, created_at",
+      "id, booking_ref, status, license_class_id, license_class_label, holiday_course, first_name, last_name, birth_date, email, phone, start_month, notes, created_at",
     )
     .maybeSingle();
 
   if (error) {
     return NextResponse.json(
-      { ok: false, error: `Aktualisierung fehlgeschlagen: ${error.message}` },
+      { ok: false, error: "Aktualisierung fehlgeschlagen." },
       { status: 500, headers: NO_STORE_HEADERS },
     );
   }
@@ -133,6 +140,13 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Ungültige Anfragequelle." },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
   const authenticated = await isAdminAuthenticated();
   if (!authenticated) {
     return NextResponse.json(
@@ -176,7 +190,7 @@ export async function DELETE(request: Request) {
 
   if (error) {
     return NextResponse.json(
-      { ok: false, error: `Löschen fehlgeschlagen: ${error.message}` },
+      { ok: false, error: "Löschen fehlgeschlagen." },
       { status: 500, headers: NO_STORE_HEADERS },
     );
   }

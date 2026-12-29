@@ -132,6 +132,7 @@ export async function POST(request: Request) {
     holiday_course: data.holidayCourse,
     first_name: data.firstName,
     last_name: data.lastName,
+    birth_date: data.birthDate,
     email: data.email,
     phone: data.phone,
     start_month: data.startMonth,

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { isAdminAuthenticated, isSameOriginRequest } from "@/lib/admin-auth";
 import { getSiteContent, saveSiteContent } from "@/lib/site-content";
 import { SiteContentSchema } from "@/lib/site-data-schema";
 import { isSupabaseConfigured } from "@/lib/supabase-server";
@@ -18,6 +18,13 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Ungültige Anfragequelle." },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
   const authenticated = await isAdminAuthenticated();
   if (!authenticated) {
     return NextResponse.json(

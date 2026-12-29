@@ -8,6 +8,7 @@ import {
   getClientIp,
   isAdminAuthenticated,
   isAdminConfigured,
+  isSameOriginRequest,
   recordFailedLoginAttempt,
   verifyAdminPassword,
 } from "@/lib/admin-auth";
@@ -37,6 +38,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Ungültige Anfragequelle." },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
   if (!isAdminConfigured()) {
     return NextResponse.json(
       {
@@ -112,7 +120,14 @@ export async function POST(request: Request) {
   );
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Ungültige Anfragequelle." },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
   await clearAdminSessionCookie();
   return NextResponse.json(
     { ok: true, authenticated: false },
