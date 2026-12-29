@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { useSiteContent } from "@/components/SiteContentProvider";
 
 // Build a symmetrical, tangent-continuous S-curve in exact 1:1 screen pixel coordinates
 // so the SVG needs no preserveAspectRatio="none" distortion — keeping the leading edge
@@ -132,6 +133,7 @@ const MILESTONES: Milestone[] = [
 ];
 
 export function Two26WindingRoad() {
+  const { schoolInfo, branch } = useSiteContent();
   const roadRef = useRef<HTMLDivElement>(null);
   const measurePathRef = useRef<SVGPathElement>(null);
   const naviPinRef = useRef<SVGGElement>(null);
@@ -333,9 +335,9 @@ export function Two26WindingRoad() {
                   fill={`url(#${maskId}-beam)`}
                 />
 
-                {/* Cutout BMW 3er Touring photo with grounded 3D shadow */}
+                {/* Cutout BMW 3er Touring photo with grounded 3D shadow (WebP, 7.8 KB) */}
                 <image
-                  href="/images/bmw-touring-top.png"
+                  href="/images/bmw-touring-top.webp"
                   x="-36"
                   y="-17.1"
                   width="72"
@@ -351,6 +353,12 @@ export function Two26WindingRoad() {
           <ol className="relative z-10 flex flex-col gap-16 sm:gap-24 lg:gap-28">
             {MILESTONES.map((item) => {
               const isRight = item.align === "right";
+              const dynamicCaption =
+                item.id === "anmeldung"
+                  ? `Kurz anrufen unter ${schoolInfo.phone} oder anfragen — wir sichern deinen Ferienkurs-Platz & starten deinen Antrag.`
+                  : item.id === "erste-fahrt"
+                    ? `Ruhiger 1:1-Einstieg mit ${schoolInfo.owner} — Schritt für Schritt durch ${branch.shortName}.`
+                    : item.caption;
               return (
                 <motion.li
                   key={item.id}
@@ -403,7 +411,7 @@ export function Two26WindingRoad() {
                     style={{ transform: `rotate(${item.pillRotate}deg)` }}
                     className="mt-4 max-w-md rounded-full border-[1.5px] border-[#FE7D21] bg-[#ECF0F1] px-5 py-2.5 text-center text-sm font-medium leading-snug text-[#FE7D21] shadow-xs"
                   >
-                    {item.caption}
+                    {dynamicCaption}
                   </div>
                 </motion.li>
               );

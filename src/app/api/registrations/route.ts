@@ -48,8 +48,9 @@ function checkPublicRateLimit(ip: string): {
 }
 
 function generateBookingRef(): string {
+  const year = new Date().getFullYear();
   const digits = crypto.randomInt(1000, 10000);
-  return `ROHDE-2026-${digits}`;
+  return `ROHDE-${year}-${digits}`;
 }
 
 export async function POST(request: Request) {

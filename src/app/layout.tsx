@@ -6,6 +6,7 @@ import { LocalBusinessJsonLd } from "@/components/LocalBusinessJsonLd";
 import { SiteContentProvider } from "@/components/SiteContentProvider";
 import { SiteChrome } from "@/components/SiteChrome";
 import { getSiteContent } from "@/lib/site-content";
+import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const anton = Anton({
@@ -27,38 +28,46 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://fsr-leipzig.de"),
-  title: {
-    default:
-      "Fahrschule Stefan Rohde — Deine Fahrschule in Leipzig-Engelsdorf",
-    template: "%s | Fahrschule Stefan Rohde",
-  },
-  description:
-    "Fahrschule Stefan Rohde in Leipzig-Engelsdorf (Engelsdorfer Str. 263, 04319 Leipzig): Persönliche 1:1-Ausbildung für PKW B, B197, BF17 (75 € / 45 Min.), Motorrad A/A2/A1/B196/AM, Anhänger BE/B96 & ASF.",
-  keywords: [
-    "Fahrschule Leipzig-Engelsdorf",
-    "Fahrschule Stefan Rohde",
-    "Fahrschule Rohde Leipzig",
-    "Führerschein B197 Leipzig",
-    "Fahrschule 04319 Leipzig",
-    "Motorradführerschein Leipzig",
-    "Anhängerführerschein BE Leipzig",
-  ],
-  openGraph: {
-    type: "website",
-    locale: "de_DE",
-    siteName: "Fahrschule Stefan Rohde",
-    title:
-      "Fahrschule Stefan Rohde — Deine Fahrschule in Leipzig-Engelsdorf",
-    description:
-      "Persönliche 1:1-Fahrausbildung mit Stefan Rohde in Leipzig-Engelsdorf — PKW-Übungsstunde 75 € / 45 Min.",
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { schoolInfo, branch, licenseClasses } = await getSiteContent();
+  const pkwPrice =
+    licenseClasses.find((c) => c.category === "pkw")?.lessonPrice ?? 75;
+  const fullAddress = `${branch.street}, ${branch.postalCode} ${branch.city}`;
+  const titleDefault = `${schoolInfo.name} — Deine Fahrschule in ${branch.shortName}`;
+  const description = `${schoolInfo.name} in ${branch.shortName} (${fullAddress}): Persönliche 1:1-Ausbildung mit ${schoolInfo.owner} für PKW B, B197, BF17 (${pkwPrice} € / 45 Min.), Motorrad A/A2/A1/B196/AM, Anhänger BE/B96 & ASF.`;
+
+  return {
+    metadataBase: new URL(getSiteUrl()),
+    alternates: {
+      canonical: "/",
+    },
+    title: {
+      default: titleDefault,
+      template: `%s | ${schoolInfo.name}`,
+    },
+    description,
+    keywords: [
+      `Fahrschule ${branch.shortName}`,
+      schoolInfo.name,
+      "Fahrschule Rohde Leipzig",
+      "Führerschein B197 Leipzig",
+      `Fahrschule ${branch.postalCode} ${branch.city}`,
+      "Motorradführerschein Leipzig",
+      "Anhängerführerschein BE Leipzig",
+    ],
+    openGraph: {
+      type: "website",
+      locale: "de_DE",
+      siteName: schoolInfo.name,
+      title: titleDefault,
+      description: `Persönliche 1:1-Fahrausbildung mit ${schoolInfo.owner} in ${branch.shortName} — PKW-Übungsstunde ${pkwPrice} € / 45 Min.`,
+    },
+    robots: {
+      index: true,
+      follow: true,
+    },
+  };
+}
 
 export default async function RootLayout({
   children,

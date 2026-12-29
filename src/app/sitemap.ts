@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/site-url";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://fsr-leipzig.de";
+  const baseUrl = getSiteUrl();
   const lastModified = new Date();
 
   return [
