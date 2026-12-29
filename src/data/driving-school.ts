@@ -103,7 +103,7 @@ export interface Testimonial {
   author: string;
   licenseClass: string;
   branchId: BranchId;
-  rating: 4 | 5;
+  rating: 1 | 2 | 3 | 4 | 5;
   date: string;
   text: string;
 }

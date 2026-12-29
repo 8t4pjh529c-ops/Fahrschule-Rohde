@@ -114,10 +114,14 @@ export function Two26TestimonialDeck() {
                       {/* Top row: Stars + License badge */}
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-1" aria-label={`${item.rating} von 5 Sternen`}>
-                          {Array.from({ length: item.rating }).map((_, sIdx) => (
+                          {[1, 2, 3, 4, 5].map((starValue) => (
                             <Star
-                              key={sIdx}
-                              className="h-4 w-4 fill-[#FE7D21] text-[#FE7D21]"
+                              key={starValue}
+                              className={`h-4 w-4 ${
+                                starValue <= item.rating
+                                  ? "fill-[#FE7D21] text-[#FE7D21]"
+                                  : "text-[#111111]/15"
+                              }`}
                               aria-hidden="true"
                             />
                           ))}

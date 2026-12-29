@@ -161,7 +161,13 @@ export const TestimonialSchema = z.object({
   author: z.string().trim().min(1).max(120),
   licenseClass: z.string().trim().min(1).max(60),
   branchId: BranchIdSchema,
-  rating: z.union([z.literal(4), z.literal(5)]),
+  rating: z.union([
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5),
+  ]),
   date: z.string().trim().min(1).max(80),
   text: z.string().trim().min(1).max(1000),
 });

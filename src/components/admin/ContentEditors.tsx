@@ -1432,15 +1432,28 @@ export function TestimonialsTab({
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#111111]/10 pb-3">
               <div className="flex items-center gap-2">
                 <div
-                  className="flex items-center gap-0.5 text-[#FE7D21]"
+                  className="flex items-center gap-0.5"
                   aria-label={`${item.rating} von 5 Sternen`}
                 >
-                  {Array.from({ length: item.rating }).map((_, starIndex) => (
-                    <Star
-                      key={starIndex}
-                      className="h-4 w-4 fill-current"
-                      aria-hidden="true"
-                    />
+                  {([1, 2, 3, 4, 5] as const).map((starValue) => (
+                    <button
+                      key={starValue}
+                      type="button"
+                      onClick={() =>
+                        updateTestimonial(item.id, { rating: starValue })
+                      }
+                      aria-label={`${starValue} ${starValue === 1 ? "Stern" : "Sterne"} auswählen`}
+                      className="cursor-pointer rounded p-0.5 transition-transform hover:scale-110"
+                    >
+                      <Star
+                        className={`h-4 w-4 ${
+                          starValue <= item.rating
+                            ? "fill-[#FE7D21] text-[#FE7D21]"
+                            : "text-[#111111]/20"
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
                   ))}
                 </div>
                 <span className="text-sm font-semibold text-[#111111]">
@@ -1506,20 +1519,30 @@ export function TestimonialsTab({
 
               <div>
                 <label htmlFor={`rev-rating-${item.id}`} className={LABEL_CLASS}>
-                  Sterne (4 oder 5)
+                  Sterne (1–5)
                 </label>
                 <select
                   id={`rev-rating-${item.id}`}
                   value={item.rating}
-                  onChange={(e) =>
-                    updateTestimonial(item.id, {
-                      rating: Number(e.target.value) === 4 ? 4 : 5,
-                    })
-                  }
+                  onChange={(e) => {
+                    const parsed = Number(e.target.value);
+                    const safeRating: Testimonial["rating"] =
+                      parsed === 1 ||
+                      parsed === 2 ||
+                      parsed === 3 ||
+                      parsed === 4 ||
+                      parsed === 5
+                        ? parsed
+                        : 5;
+                    updateTestimonial(item.id, { rating: safeRating });
+                  }}
                   className={`${INPUT_CLASS} tabular-nums`}
                 >
                   <option value={5}>5 Sterne</option>
                   <option value={4}>4 Sterne</option>
+                  <option value={3}>3 Sterne</option>
+                  <option value={2}>2 Sterne</option>
+                  <option value={1}>1 Stern</option>
                 </select>
               </div>
 
