@@ -162,6 +162,52 @@ export function TheoryScheduleSection() {
                   <h3 className="mt-4 font-sans text-base font-bold leading-snug text-[#111111] sm:text-lg">
                     {course.topic}
                   </h3>
+
+                  {/* Live Seat Availability Meter */}
+                  {course.totalSeats > 0 && (() => {
+                    const free = Math.max(0, Math.min(course.availableSeats, course.totalSeats));
+                    const occupiedPct = Math.round(((course.totalSeats - free) / course.totalSeats) * 100);
+                    const isSoldOut = free === 0;
+                    const isLow = free > 0 && free <= 3;
+
+                    return (
+                      <div className="mt-4 rounded-xl bg-[#ECF0F1]/70 px-3.5 py-2.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                          <span className="inline-flex items-center gap-1.5 text-[#111111]">
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                isSoldOut
+                                  ? "bg-[#757575]"
+                                  : isLow
+                                    ? "animate-pulse bg-[#FE7D21]"
+                                    : "bg-emerald-500"
+                              }`}
+                            />
+                            {isSoldOut
+                              ? "Kurs aktuell ausgebucht"
+                              : isLow
+                                ? `Nur noch ${free} ${free === 1 ? "Platz" : "Plätze"} frei!`
+                                : `${free} von ${course.totalSeats} Plätzen frei`}
+                          </span>
+                          <span className="text-[#757575] tabular-nums">
+                            {occupiedPct} % belegt
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#111111]/10">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              isSoldOut
+                                ? "bg-[#757575]"
+                                : isLow
+                                  ? "bg-[#FE7D21]"
+                                  : "bg-[#111111]"
+                            }`}
+                            style={{ width: `${occupiedPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#111111]/10 pt-4 text-xs">
@@ -184,10 +230,14 @@ export function TheoryScheduleSection() {
 
                   <button
                     type="button"
-                    onClick={() => openOverlay()}
+                    onClick={() => openOverlay(undefined, course.id)}
                     className="inline-flex cursor-pointer items-center gap-1 font-bold text-[#FE7D21] transition-colors hover:text-[#111111]"
                   >
-                    <span>Platz anfragen</span>
+                    <span>
+                      {course.availableSeats === 0
+                        ? "Warteliste anfragen"
+                        : "Platz anfragen"}
+                    </span>
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>

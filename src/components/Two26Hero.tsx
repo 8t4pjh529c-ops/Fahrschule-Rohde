@@ -1,41 +1,53 @@
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { useContactOverlay } from "@/components/OverlayProvider";
+import { useSiteContent } from "@/components/SiteContentProvider";
 import { ArrowWipeBadge } from "@/components/MotionPrimitives";
-
-const HERO_PILLS = [
-  {
-    text: "Leipzig-Engelsdorf",
-    rotate: -6,
-    className:
-      "-top-4 left-1 sm:top-1 sm:left-[8%] lg:left-[12%]",
-    delay: 0.18,
-  },
-  {
-    text: "B197 · B · A · BE",
-    rotate: 5,
-    className:
-      "-top-3 right-1 sm:top-[42%] sm:right-[6%] lg:right-[11%]",
-    delay: 0.32,
-  },
-  {
-    text: "1:1 mit Stefan Rohde",
-    rotate: -3,
-    className:
-      "-bottom-5 left-1/2 -translate-x-1/2 sm:-bottom-4 sm:left-[24%] sm:translate-x-0",
-    delay: 0.46,
-  },
-] as const;
-
-const WAVE_MARQUEE_TEXT =
-  "LEIPZIG-ENGELSDORF · ENGELSDORFER STR. 263 · PKW 75 € / 45 MIN. · B197 · MOTORRAD · ANHÄNGER · LEIPZIG-ENGELSDORF · ENGELSDORFER STR. 263 · PKW 75 € / 45 MIN. · B197 · MOTORRAD · ANHÄNGER · LEIPZIG-ENGELSDORF · ENGELSDORFER STR. 263 · PKW 75 € / 45 MIN. · B197 · MOTORRAD · ANHÄNGER · ";
 
 export function Two26Hero() {
   const { openOverlay } = useContactOverlay();
+  const { schoolInfo, branch, licenseClasses } = useSiteContent();
   const heroRef = useRef<HTMLElement>(null);
+
+  const pkwLessonPrice = useMemo(
+    () =>
+      licenseClasses.find((item) => item.category === "pkw")?.lessonPrice ?? 75,
+    [licenseClasses],
+  );
+
+  const heroPills = useMemo(
+    () =>
+      [
+        {
+          text: branch.shortName,
+          rotate: -6,
+          className: "-top-4 left-1 sm:top-1 sm:left-[8%] lg:left-[12%]",
+          delay: 0.14,
+        },
+        {
+          text: "B197 · B · A · BE",
+          rotate: 5,
+          className: "-top-3 right-1 sm:top-[42%] sm:right-[6%] lg:right-[11%]",
+          delay: 0.24,
+        },
+        {
+          text: `1:1 mit ${schoolInfo.owner}`,
+          rotate: -3,
+          className:
+            "-bottom-5 left-1/2 -translate-x-1/2 sm:-bottom-4 sm:left-[24%] sm:translate-x-0",
+          delay: 0.34,
+        },
+      ] as const,
+    [branch.shortName, schoolInfo.owner],
+  );
+
+  const waveMarqueeText = useMemo(() => {
+    const chunk = `${branch.shortName.toUpperCase()} · ${branch.street.toUpperCase()} · PKW ${pkwLessonPrice} € / 45 MIN. · B197 · MOTORRAD · ANHÄNGER · `;
+    return chunk.repeat(3);
+  }, [branch.shortName, branch.street, pkwLessonPrice]);
 
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -50,8 +62,8 @@ export function Two26Hero() {
   return (
     <section
       ref={heroRef}
-      aria-label="Willkommen bei Fahrschule Stefan Rohde"
-      className="relative flex min-h-[92vh] flex-col justify-between overflow-x-clip bg-[#ECF0F1] pt-28 pb-0"
+      aria-label={`Willkommen bei ${schoolInfo.name}`}
+      className="editorial-grain relative flex min-h-[92vh] flex-col justify-between overflow-x-clip bg-[#ECF0F1] pt-28 pb-0"
     >
       {/* Left bleeding SVG ribbon stroke */}
       <motion.svg
@@ -101,29 +113,19 @@ export function Two26Hero() {
 
       {/* Center Stage */}
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 pt-3 pb-8 sm:px-6 sm:pt-6 sm:pb-10 lg:px-8">
-        {/* Eyebrow */}
-        <motion.p
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="mb-7 text-center text-[11px] font-bold uppercase tracking-[0.2em] text-[#757575] sm:mb-6 sm:text-xs sm:tracking-[0.22em]"
-        >
-          Fahrschule Stefan Rohde · Leipzig-Engelsdorf
-        </motion.p>
+        {/* Eyebrow (immediate SSR visibility for optimal LCP) */}
+        <p className="mb-7 text-center text-[11px] font-bold uppercase tracking-[0.2em] text-[#757575] sm:mb-6 sm:text-xs sm:tracking-[0.22em]">
+          {schoolInfo.name} · {branch.shortName}
+        </p>
 
-        {/* Massive 2-line display headline + stamped tilted pills */}
+        {/* Massive 2-line display headline + stamped tilted pills (0ms LCP render) */}
         <div className="relative mx-auto w-full max-w-5xl py-3 text-center">
-          <motion.h1
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-            className="font-display text-[clamp(3.2rem,11vw,9.5rem)] uppercase leading-[1.14] tracking-[-0.02em] text-[#FE7D21] select-none"
-          >
+          <h1 className="font-display text-[clamp(3.2rem,11vw,9.5rem)] uppercase leading-[1.14] tracking-[-0.02em] text-[#FE7D21] select-none">
             <span className="block">SICHER FAHREN.</span>
             <span className="mt-[0.08em] block">VERDÄCHTIG ENTSPANNT.</span>
-          </motion.h1>
+          </h1>
 
-          {HERO_PILLS.map((pill) => (
+          {heroPills.map((pill) => (
             <motion.span
               key={pill.text}
               initial={{ opacity: 0, y: -28, scale: 0.82, rotate: pill.rotate - 8 }}
@@ -181,8 +183,8 @@ export function Two26Hero() {
               <p className="font-display text-4xl leading-none tracking-tight sm:text-5xl">
                 B197
               </p>
-              <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-[#111111]/85">
-                75 € / 45 Min.
+              <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-[#111111]/85 tabular-nums">
+                {pkwLessonPrice} € / 45 Min.
               </p>
             </div>
           </motion.div>
@@ -352,7 +354,7 @@ export function Two26Hero() {
             dy="5"
           >
             <textPath href="#two26-hero-wave-path" startOffset="0%">
-              {WAVE_MARQUEE_TEXT}
+              {waveMarqueeText}
               <animate
                 attributeName="startOffset"
                 from="0%"

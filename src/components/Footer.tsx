@@ -44,7 +44,7 @@ export function Footer() {
   const { openOverlay } = useContactOverlay();
 
   return (
-    <footer className="relative flex min-h-[85vh] flex-col justify-between overflow-hidden bg-[#FE7D21] text-[#111111]">
+    <footer className="editorial-grain section-lazy relative flex min-h-[85vh] flex-col justify-between overflow-hidden bg-[#FE7D21] text-[#111111]">
       {/* Subtle Sweeping Looping SVG Line Texture (Zero Photos) */}
       <svg
         aria-hidden="true"

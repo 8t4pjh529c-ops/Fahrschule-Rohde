@@ -109,7 +109,8 @@ function RohdeWordmarkWhite() {
 
 export function ContactOverlay() {
   const { licenseClasses, theorySchedule, branch, schoolInfo } = useSiteContent();
-  const { isOpen, preselectedClassId, closeOverlay } = useContactOverlay();
+  const { isOpen, preselectedClassId, preselectedHolidayId, closeOverlay } =
+    useContactOverlay();
   const prefersReducedMotion = useReducedMotion();
   const baseId = useId();
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -141,14 +142,26 @@ export function ContactOverlay() {
     theorySchedule[0];
 
   useEffect(() => {
-    if (isOpen && preselectedClassId && classById.has(preselectedClassId)) {
+    if (!isOpen) return;
+    let shouldReset = false;
+    if (preselectedClassId && classById.has(preselectedClassId)) {
       setSelectedClassId(preselectedClassId);
+      shouldReset = true;
+    }
+    if (
+      preselectedHolidayId &&
+      theorySchedule.some((item) => item.id === preselectedHolidayId)
+    ) {
+      setSelectedHolidayId(preselectedHolidayId);
+      shouldReset = true;
+    }
+    if (shouldReset) {
       setStep(1);
       setBookingRef(null);
       setIsPersisted(false);
       setSubmitError(null);
     }
-  }, [isOpen, preselectedClassId, classById]);
+  }, [isOpen, preselectedClassId, preselectedHolidayId, classById, theorySchedule]);
 
   useEffect(() => {
     if (!isOpen) return;

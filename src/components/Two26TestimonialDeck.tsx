@@ -32,7 +32,7 @@ export function Two26TestimonialDeck() {
   return (
     <section
       aria-labelledby="testimonials-heading"
-      className="relative overflow-x-clip bg-[#ECF0F1] py-20 sm:py-28"
+      className="section-lazy relative overflow-x-clip bg-[#ECF0F1] py-20 sm:py-28"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Header on #ECF0F1 */}

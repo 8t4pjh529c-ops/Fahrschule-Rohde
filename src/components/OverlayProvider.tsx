@@ -19,7 +19,8 @@ const LazyContactOverlay = dynamic(
 export interface ContactOverlayContextValue {
   isOpen: boolean;
   preselectedClassId: string | null;
-  openOverlay: (classId?: string) => void;
+  preselectedHolidayId: string | null;
+  openOverlay: (classId?: string, holidayId?: string) => void;
   closeOverlay: () => void;
 }
 
@@ -37,9 +38,13 @@ export function OverlayProvider({ children }: OverlayProviderProps) {
   const [preselectedClassId, setPreselectedClassId] = useState<string | null>(
     null,
   );
+  const [preselectedHolidayId, setPreselectedHolidayId] = useState<
+    string | null
+  >(null);
 
-  const openOverlay = useCallback((classId?: string) => {
+  const openOverlay = useCallback((classId?: string, holidayId?: string) => {
     setPreselectedClassId(classId ?? null);
+    setPreselectedHolidayId(holidayId ?? null);
     setHasOpened(true);
     setIsOpen(true);
   }, []);
@@ -52,10 +57,11 @@ export function OverlayProvider({ children }: OverlayProviderProps) {
     () => ({
       isOpen,
       preselectedClassId,
+      preselectedHolidayId,
       openOverlay,
       closeOverlay,
     }),
-    [isOpen, preselectedClassId, openOverlay, closeOverlay],
+    [isOpen, preselectedClassId, preselectedHolidayId, openOverlay, closeOverlay],
   );
 
   return (
