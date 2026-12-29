@@ -2,11 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { Anton, Plus_Jakarta_Sans } from "next/font/google";
 import { MotionProvider } from "@/components/MotionProvider";
 import { OverlayProvider } from "@/components/OverlayProvider";
-import { ScrollProgressBar } from "@/components/MotionPrimitives";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
 import { LocalBusinessJsonLd } from "@/components/LocalBusinessJsonLd";
-import { MobileQuickBar } from "@/components/MobileQuickBar";
+import { SiteContentProvider } from "@/components/SiteContentProvider";
+import { SiteChrome } from "@/components/SiteChrome";
+import { getSiteContent } from "@/lib/site-content";
 import "./globals.css";
 
 const anton = Anton({
@@ -61,35 +60,27 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const siteContent = await getSiteContent();
+
   return (
     <html
       lang="de"
       className={`${anton.variable} ${plusJakartaSans.variable}`}
     >
       <body className="flex min-h-screen flex-col bg-[#ECF0F1] font-sans text-[#111111] antialiased selection:bg-[#FE7D21] selection:text-[#FFFFFF]">
-        <LocalBusinessJsonLd />
-        <MotionProvider>
-          <OverlayProvider>
-            <ScrollProgressBar />
-            <a
-              href="#main-content"
-              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[95] focus:rounded-full focus:bg-[#111111] focus:px-5 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[#FFFFFF]"
-            >
-              Zum Hauptinhalt springen
-            </a>
-            <Navbar />
-            <main id="main-content" className="flex-1">
-              {children}
-            </main>
-            <Footer />
-            <MobileQuickBar />
-          </OverlayProvider>
-        </MotionProvider>
+        <LocalBusinessJsonLd content={siteContent} />
+        <SiteContentProvider content={siteContent}>
+          <MotionProvider>
+            <OverlayProvider>
+              <SiteChrome>{children}</SiteChrome>
+            </OverlayProvider>
+          </MotionProvider>
+        </SiteContentProvider>
       </body>
     </html>
   );

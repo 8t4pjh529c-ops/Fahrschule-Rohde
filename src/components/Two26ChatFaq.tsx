@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Plus } from "lucide-react";
-import { FAQS } from "@/data/driving-school";
+import { useSiteContent } from "@/components/SiteContentProvider";
 import { useContactOverlay } from "@/components/OverlayProvider";
 import { DocumentChecklistCard } from "@/components/DocumentChecklistCard";
 
 export function Two26ChatFaq() {
-  const [openId, setOpenId] = useState<string | null>(FAQS[0]?.id ?? null);
+  const { faqs } = useSiteContent();
+  const [openId, setOpenId] = useState<string | null>(faqs[0]?.id ?? null);
   const { openOverlay } = useContactOverlay();
 
   const handleToggle = (id: string) => {
@@ -158,7 +159,7 @@ export function Two26ChatFaq() {
           {/* Right Column (58% -> 7 cols): iMessage-style chat bubble accordion */}
           <div className="min-w-0 lg:col-span-7">
             <div className="flex flex-col gap-3.5">
-              {FAQS.map((faq) => {
+              {faqs.map((faq) => {
                 const isOpen = openId === faq.id;
                 const panelId = `faq-answer-${faq.id}`;
 

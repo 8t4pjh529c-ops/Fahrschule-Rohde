@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowDown,
@@ -13,11 +13,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  LICENSE_CLASSES,
-  PRICE_DISCLAIMER,
   type LicenseCategoryId,
   type LicenseClass,
 } from "@/data/driving-school";
+import { useSiteContent } from "@/components/SiteContentProvider";
 import { useContactOverlay } from "@/components/OverlayProvider";
 import { AnimatedEuro } from "@/components/MotionPrimitives";
 
@@ -26,10 +25,6 @@ const EUR_FORMATTER = new Intl.NumberFormat("de-DE", {
   currency: "EUR",
   maximumFractionDigits: 0,
 });
-
-const CLASS_BY_ID = new Map<string, LicenseClass>(
-  LICENSE_CLASSES.map((item) => [item.id, item]),
-);
 
 const DEFAULT_PRACTICE_LESSONS: Record<string, number> = {
   "klasse-b": 20,
@@ -73,24 +68,36 @@ function formatEur(value: number): string {
 }
 
 export function CostCalculatorSection() {
+  const { licenseClasses, priceDisclaimer, schoolInfo } = useSiteContent();
   const prefersReducedMotion = useReducedMotion();
   const { openOverlay } = useContactOverlay();
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("pkw");
-  const [selectedClassId, setSelectedClassId] = useState<string>("klasse-b197");
+  const [selectedClassId, setSelectedClassId] = useState<string>(
+    licenseClasses.find((item) => item.id === "klasse-b197")?.id ??
+      licenseClasses[0]?.id ??
+      "klasse-b197",
+  );
   const [practiceLessons, setPracticeLessons] = useState<number>(
     DEFAULT_PRACTICE_LESSONS["klasse-b197"] ?? 20,
   );
   const [includeLearningApp, setIncludeLearningApp] = useState<boolean>(true);
   const [includeFirstAid, setIncludeFirstAid] = useState<boolean>(false);
 
-  const selectedClass = CLASS_BY_ID.get(selectedClassId) ?? LICENSE_CLASSES[0];
+  const classById = useMemo(
+    () => new Map<string, LicenseClass>(licenseClasses.map((item) => [item.id, item])),
+    [licenseClasses],
+  );
+
+  const selectedClass = classById.get(selectedClassId) ?? licenseClasses[0];
+  const pkwLessonPrice =
+    licenseClasses.find((item) => item.category === "pkw")?.lessonPrice ?? 75;
   const isFlatRateCourse =
     selectedClass.lessonPrice === 0 && selectedClass.specialLessonPrice === 0;
 
   const visibleClasses =
     categoryFilter === "alle"
-      ? LICENSE_CLASSES
-      : LICENSE_CLASSES.filter((item) => item.category === categoryFilter);
+      ? licenseClasses
+      : licenseClasses.filter((item) => item.category === categoryFilter);
 
   const effectiveLessons = isFlatRateCourse ? 0 : practiceLessons;
   const practiceCost = effectiveLessons * selectedClass.lessonPrice;
@@ -147,9 +154,9 @@ export function CostCalculatorSection() {
           </div>
           <p className="max-w-md text-sm leading-relaxed text-[#757575] sm:text-base">
             Wähle deine Klasse, passe die geschätzten Übungsfahrten an und sieh
-            sofort eine transparente Kostenübersicht — PKW-Übungsstunde:{" "}
+            sofort eine transparente Kostenübersicht bei {schoolInfo.name} — PKW-Übungsstunde:{" "}
             <strong className="text-[#111111]">
-              75 € / 45 Min. (= 1 Übungsstunde)
+              {formatEur(pkwLessonPrice)} / 45 Min. (= 1 Übungsstunde)
             </strong>
             .
           </p>
@@ -606,7 +613,7 @@ export function CostCalculatorSection() {
             </p>
 
             <p className="mt-3 border-t border-[#ECF0F1]/10 pt-3 text-center text-[11px] leading-relaxed text-[#757575]">
-              {PRICE_DISCLAIMER}
+              {priceDisclaimer}
             </p>
           </aside>
         </div>

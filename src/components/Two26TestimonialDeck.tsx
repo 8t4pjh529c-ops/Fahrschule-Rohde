@@ -3,25 +3,31 @@
 import { useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
-import { BRANCHES, TESTIMONIALS } from "@/data/driving-school";
+import { useSiteContent } from "@/components/SiteContentProvider";
 
-const DECK_ITEMS = TESTIMONIALS.slice(0, 5);
 const FAN_ANGLES = [0, -4, 3, -2, 4] as const;
 
-function getBranchShortName(branchId: string): string {
-  return BRANCHES.find((b) => b.id === branchId)?.shortName ?? "Leipzig-Engelsdorf";
-}
-
 export function Two26TestimonialDeck() {
+  const { testimonials, branch } = useSiteContent();
+  const deckItems = testimonials.slice(0, 5);
   const [activeIndex, setActiveIndex] = useState(0);
 
+  const safeActiveIndex =
+    deckItems.length > 0 ? activeIndex % deckItems.length : 0;
+
   const handleNext = useCallback(() => {
-    setActiveIndex((prev) => (prev + 1) % DECK_ITEMS.length);
-  }, []);
+    if (deckItems.length === 0) return;
+    setActiveIndex((prev) => (prev + 1) % deckItems.length);
+  }, [deckItems.length]);
 
   const handlePrev = useCallback(() => {
-    setActiveIndex((prev) => (prev - 1 + DECK_ITEMS.length) % DECK_ITEMS.length);
-  }, []);
+    if (deckItems.length === 0) return;
+    setActiveIndex((prev) => (prev - 1 + deckItems.length) % deckItems.length);
+  }, [deckItems.length]);
+
+  if (deckItems.length === 0) {
+    return null;
+  }
 
   return (
     <section
@@ -59,14 +65,14 @@ export function Two26TestimonialDeck() {
             {/* Fanned Deck + Right Vertical 5-Tick Progress Indicator */}
             <div className="relative flex w-full items-center justify-center">
               <div className="relative h-[320px] w-full max-w-[540px] sm:h-[300px]">
-                {DECK_ITEMS.map((item, idx) => {
+                {deckItems.map((item, idx) => {
                   const offset =
-                    (idx - activeIndex + DECK_ITEMS.length) % DECK_ITEMS.length;
+                    (idx - safeActiveIndex + deckItems.length) % deckItems.length;
                   const isTop = offset === 0;
                   const fanRotate = FAN_ANGLES[offset] ?? 0;
                   const translateY = offset * 8;
                   const scale = 1 - offset * 0.035;
-                  const zIndex = DECK_ITEMS.length - offset;
+                  const zIndex = deckItems.length - offset;
 
                   return (
                     <motion.article
@@ -133,7 +139,7 @@ export function Two26TestimonialDeck() {
                             {item.author}
                           </p>
                           <p className="text-xs font-medium text-[#757575]">
-                            {getBranchShortName(item.branchId)} · {item.date}
+                            {branch.shortName} · {item.date}
                           </p>
                         </div>
                         {isTop && (
@@ -153,15 +159,15 @@ export function Two26TestimonialDeck() {
                 aria-label="Stimmen auswählen"
                 className="absolute right-0 hidden flex-col items-center gap-2 sm:flex lg:right-2"
               >
-                {DECK_ITEMS.map((item, idx) => {
-                  const isActive = idx === activeIndex;
+                {deckItems.map((item, idx) => {
+                  const isActive = idx === safeActiveIndex;
                   return (
                     <button
                       key={item.id}
                       type="button"
                       role="tab"
                       aria-selected={isActive}
-                      aria-label={`Stimme ${idx + 1} von ${DECK_ITEMS.length}`}
+                      aria-label={`Stimme ${idx + 1} von ${deckItems.length}`}
                       onClick={() => setActiveIndex(idx)}
                       className={`w-2 cursor-pointer rounded-full transition-colors ${
                         isActive
@@ -186,7 +192,7 @@ export function Two26TestimonialDeck() {
               </button>
 
               <span className="min-w-[4.5rem] text-center font-sans text-sm font-extrabold text-[#111111]">
-                0{activeIndex + 1} / 0{DECK_ITEMS.length}
+                0{safeActiveIndex + 1} / 0{deckItems.length}
               </span>
 
               <button

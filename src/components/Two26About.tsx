@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { ArrowUpRight, MapPin, Phone } from "lucide-react";
-import { BRANCHES, INSTRUCTORS, SCHOOL_INFO } from "@/data/driving-school";
+import { useSiteContent } from "@/components/SiteContentProvider";
 import { useContactOverlay } from "@/components/OverlayProvider";
 
 interface StatementToken {
@@ -36,12 +36,6 @@ const STATEMENT_TOKENS: StatementToken[] = [
   { text: "Leipzig-Engelsdorf.", highlight: true },
 ];
 
-const FLOATING_PILLS = [
-  { label: "Persönlich 1:1", rotate: -4 },
-  { label: "Leipzig-Engelsdorf", rotate: 3 },
-  { label: "75 € / 45 Min. PKW", rotate: -2 },
-] as const;
-
 interface ScrollWordProps {
   token: StatementToken;
   progress: MotionValue<number>;
@@ -63,6 +57,7 @@ function ScrollWord({ token, progress, range }: ScrollWordProps) {
 }
 
 export function Two26About() {
+  const { instructor, branch, schoolInfo, licenseClasses } = useSiteContent();
   const { openOverlay } = useContactOverlay();
   const statementRef = useRef<HTMLDivElement>(null);
 
@@ -72,8 +67,13 @@ export function Two26About() {
   });
 
   const totalTokens = STATEMENT_TOKENS.length;
-  const instructor = INSTRUCTORS[0];
-  const branch = BRANCHES[0];
+  const pkwLessonPrice =
+    licenseClasses.find((item) => item.category === "pkw")?.lessonPrice ?? 75;
+  const floatingPills = [
+    { label: "Persönlich 1:1", rotate: -4 },
+    { label: branch.shortName, rotate: 3 },
+    { label: `${pkwLessonPrice} € / 45 Min. PKW`, rotate: -2 },
+  ] as const;
 
   return (
     <section
@@ -113,7 +113,7 @@ export function Two26About() {
 
         {/* 3 Tilted #FE7D21 Floating Pills */}
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3 sm:mt-14 sm:gap-5">
-          {FLOATING_PILLS.map((pill, idx) => (
+          {floatingPills.map((pill, idx) => (
             <motion.span
               key={pill.label}
               initial={{ opacity: 0, y: 20, scale: 0.9, rotate: pill.rotate - 6 }}
@@ -180,7 +180,7 @@ export function Two26About() {
                     {instructor.name}
                   </h3>
                   <p className="mt-1.5 text-xs font-semibold uppercase tracking-wider text-[#FE7D21]">
-                    Leipzig-Engelsdorf
+                    {branch.shortName}
                   </p>
                 </div>
               </div>
@@ -196,14 +196,14 @@ export function Two26About() {
                   </span>
                 </p>
                 <a
-                  href={SCHOOL_INFO.phoneHref}
+                  href={schoolInfo.phoneHref}
                   className="inline-flex items-center gap-2 font-bold text-[#FFFFFF] transition-colors hover:text-[#FE7D21]"
                 >
                   <Phone
                     className="h-3.5 w-3.5 shrink-0 text-[#FE7D21]"
                     aria-hidden="true"
                   />
-                  <span className="tabular-nums">{SCHOOL_INFO.phone}</span>
+                  <span className="tabular-nums">{schoolInfo.phone}</span>
                 </a>
               </div>
             </div>
@@ -233,7 +233,7 @@ export function Two26About() {
               <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[#111111]/10 pt-6">
                 <div className="text-xs text-[#757575]">
                   <span className="font-bold text-[#111111]">
-                    PKW-Übungsstunde: 75 € / 45 Min.
+                    PKW-Übungsstunde: {pkwLessonPrice} € / 45 Min.
                   </span>{" "}
                   · Theorie als 1-Wochen-Ferienkurs (Sachsen)
                 </div>

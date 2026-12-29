@@ -10,10 +10,10 @@ import {
 } from "framer-motion";
 import { ArrowUpRight, Check, Clock } from "lucide-react";
 import {
-  LICENSE_CLASSES,
   type LicenseCategoryId,
   type LicenseClass,
 } from "@/data/driving-school";
+import { useSiteContent } from "@/components/SiteContentProvider";
 import { useContactOverlay } from "@/components/OverlayProvider";
 
 type FilterId = "alle" | LicenseCategoryId;
@@ -519,6 +519,7 @@ function ClassPosterCard({
 }
 
 export function Two26ClassesGrid() {
+  const { licenseClasses } = useSiteContent();
   const prefersReducedMotion = useReducedMotion();
   const { openOverlay } = useContactOverlay();
   const [activeFilter, setActiveFilter] = useState<FilterId>("alle");
@@ -527,8 +528,8 @@ export function Two26ClassesGrid() {
 
   const visibleClasses =
     activeFilter === "alle"
-      ? LICENSE_CLASSES
-      : LICENSE_CLASSES.filter((item) => item.category === activeFilter);
+      ? licenseClasses
+      : licenseClasses.filter((item) => item.category === activeFilter);
 
   const handleFilterChange = (nextFilter: FilterId) => {
     setActiveFilter(nextFilter);

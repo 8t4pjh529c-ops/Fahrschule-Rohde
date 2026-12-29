@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Mail, Phone } from "lucide-react";
-import { BRANCHES, SCHOOL_INFO } from "@/data/driving-school";
+import { useSiteContent } from "@/components/SiteContentProvider";
 import { useContactOverlay } from "@/components/OverlayProvider";
 import { ArrowWipeBadge } from "@/components/MotionPrimitives";
 
@@ -40,6 +40,7 @@ function WaveText({
 }
 
 export function Footer() {
+  const { schoolInfo, branch } = useSiteContent();
   const { openOverlay } = useContactOverlay();
 
   return (
@@ -87,20 +88,20 @@ export function Footer() {
 
             <div className="mt-8 flex flex-col gap-3 text-base font-bold text-[#111111]">
               <a
-                href={SCHOOL_INFO.phoneHref}
-                aria-label={SCHOOL_INFO.phone}
+                href={schoolInfo.phoneHref}
+                aria-label={schoolInfo.phone}
                 className="group inline-flex w-fit items-center gap-2.5 transition-opacity hover:opacity-80 focus-visible:outline-[#111111]"
               >
                 <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <WaveText text={SCHOOL_INFO.phone} className="tabular-nums" />
+                <WaveText text={schoolInfo.phone} className="tabular-nums" />
               </a>
               <a
-                href={`mailto:${SCHOOL_INFO.email}`}
-                aria-label={SCHOOL_INFO.email}
+                href={`mailto:${schoolInfo.email}`}
+                aria-label={schoolInfo.email}
                 className="group inline-flex w-fit items-center gap-2.5 transition-opacity hover:opacity-80 focus-visible:outline-[#111111]"
               >
                 <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <WaveText text={SCHOOL_INFO.email} />
+                <WaveText text={schoolInfo.email} />
               </a>
             </div>
           </div>
@@ -157,44 +158,39 @@ export function Footer() {
                 Standort &amp; Öffnungszeiten
               </h3>
               <div className="mt-4">
-                {BRANCHES.map((branch) => (
-                  <div
-                    key={branch.id}
-                    className="rounded-2xl bg-[#111111]/[0.07] p-5 text-xs text-[#111111] sm:p-6"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div>
-                        <p className="text-base font-extrabold text-[#111111]">
-                          {branch.name}
-                        </p>
-                        <p className="mt-1 text-sm leading-relaxed text-[#111111]/85">
-                          {branch.street}, {branch.postalCode} {branch.city}
-                        </p>
-                      </div>
-                      <a
-                        href={branch.mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-[#111111] px-4 py-2 text-xs font-bold text-[#FFFFFF] transition-colors hover:bg-[#FFFFFF] hover:text-[#111111]"
-                      >
-                        Route planen
-                        <span aria-hidden="true">↗</span>
-                      </a>
+                <div className="rounded-2xl bg-[#111111]/[0.07] p-5 text-xs text-[#111111] sm:p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <p className="text-base font-extrabold text-[#111111]">
+                        {branch.name}
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed text-[#111111]/85">
+                        {branch.street}, {branch.postalCode} {branch.city}
+                      </p>
                     </div>
-                    <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-[#111111]/15 pt-4 sm:grid-cols-3">
-                      {branch.openingHours.map((slot) => (
-                        <div key={slot.label} className="flex flex-col justify-between gap-1">
-                          <dt className="text-[11px] font-semibold leading-snug text-[#111111]/70">
-                            {slot.label}
-                          </dt>
-                          <dd className="text-sm font-extrabold tabular-nums text-[#111111]">
-                            {slot.hours}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
+                    <a
+                      href={branch.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#111111] px-4 py-2 text-xs font-bold text-[#FFFFFF] transition-colors hover:bg-[#FFFFFF] hover:text-[#111111]"
+                    >
+                      Route planen
+                      <span aria-hidden="true">↗</span>
+                    </a>
                   </div>
-                ))}
+                  <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-[#111111]/15 pt-4 sm:grid-cols-3">
+                    {branch.openingHours.map((slot) => (
+                      <div key={slot.label} className="flex flex-col justify-between gap-1">
+                        <dt className="text-[11px] font-semibold leading-snug text-[#111111]/70">
+                          {slot.label}
+                        </dt>
+                        <dd className="text-sm font-extrabold tabular-nums text-[#111111]">
+                          {slot.hours}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
               </div>
             </div>
           </div>
@@ -205,9 +201,11 @@ export function Footer() {
       <div className="relative z-10 mt-14 w-full px-4 pb-20 sm:px-6 md:pb-4 lg:mt-20 lg:px-8">
         <div className="mx-auto max-w-[1440px]">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#111111]/15 pt-4 text-xs font-semibold text-[#111111]/80 sm:text-sm">
-            <p>© 2026 Fahrschule Stefan Rohde · Leipzig-Engelsdorf</p>
+            <p>
+              © 2026 {schoolInfo.name} · {branch.shortName}
+            </p>
             <p className="tabular-nums text-[#111111]/75">
-              Engelsdorfer Str. 263 · 04319 Leipzig
+              {branch.street} · {branch.postalCode} {branch.city}
             </p>
           </div>
 

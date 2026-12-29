@@ -1,0 +1,224 @@
+import crypto from "node:crypto";
+import { cookies } from "next/headers";
+
+export const ADMIN_SESSION_COOKIE_NAME = "rohde_admin_session";
+
+const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
+const MAX_FAILED_ATTEMPTS = 8;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+
+interface RateLimitEntry {
+  failedCount: number;
+  resetAt: number;
+}
+
+const loginRateLimitStore = new Map<string, RateLimitEntry>();
+
+function pruneExpiredRateLimits(now: number): void {
+  if (loginRateLimitStore.size < 250) {
+    return;
+  }
+  for (const [key, entry] of loginRateLimitStore.entries()) {
+    if (entry.resetAt <= now) {
+      loginRateLimitStore.delete(key);
+    }
+  }
+}
+
+function getAdminPassword(): string | null {
+  const value = process.env.ADMIN_PASSWORD;
+  if (!value || value.length === 0) {
+    return null;
+  }
+  return value;
+}
+
+function getSessionSecret(): string | null {
+  const secret = process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSWORD;
+  if (!secret || secret.length === 0) {
+    return null;
+  }
+  return secret;
+}
+
+function sha256Buffer(value: string): Buffer {
+  return crypto.createHash("sha256").update(value, "utf8").digest();
+}
+
+function signExpiry(expSeconds: number, secret: string): string {
+  return crypto
+    .createHmac("sha256", secret)
+    .update(String(expSeconds), "utf8")
+    .digest("hex");
+}
+
+function createSignedSessionToken(): string | null {
+  const secret = getSessionSecret();
+  if (!secret) {
+    return null;
+  }
+  const expSeconds = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+  const sig = signExpiry(expSeconds, secret);
+  return `${expSeconds}.${sig}`;
+}
+
+function verifySignedSessionToken(token: string | undefined): boolean {
+  if (!token) {
+    return false;
+  }
+  const secret = getSessionSecret();
+  if (!secret) {
+    return false;
+  }
+
+  const parts = token.split(".");
+  if (parts.length !== 2) {
+    return false;
+  }
+
+  const [expRaw, providedSig] = parts;
+  if (!/^\d+$/.test(expRaw) || !/^[0-9a-f]{64}$/i.test(providedSig)) {
+    return false;
+  }
+
+  const expSeconds = Number(expRaw);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(expSeconds) || expSeconds <= nowSeconds) {
+    return false;
+  }
+
+  const expectedSig = signExpiry(expSeconds, secret);
+  const providedBuf = Buffer.from(providedSig, "hex");
+  const expectedBuf = Buffer.from(expectedSig, "hex");
+
+  if (providedBuf.length !== expectedBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+}
+
+export function isAdminConfigured(): boolean {
+  return getAdminPassword() !== null;
+}
+
+export function verifyAdminPassword(input: string): boolean {
+  const expected = getAdminPassword();
+  if (!expected || typeof input !== "string" || input.length === 0) {
+    return false;
+  }
+
+  const inputHash = sha256Buffer(input);
+  const expectedHash = sha256Buffer(expected);
+  return crypto.timingSafeEqual(inputHash, expectedHash);
+}
+
+export function checkLoginRateLimit(ip: string): {
+  allowed: boolean;
+  remainingAttempts: number;
+  retryAfterSeconds: number;
+} {
+  const now = Date.now();
+  pruneExpiredRateLimits(now);
+
+  const entry = loginRateLimitStore.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    if (entry) {
+      loginRateLimitStore.delete(ip);
+    }
+    return {
+      allowed: true,
+      remainingAttempts: MAX_FAILED_ATTEMPTS,
+      retryAfterSeconds: 0,
+    };
+  }
+
+  if (entry.failedCount >= MAX_FAILED_ATTEMPTS) {
+    return {
+      allowed: false,
+      remainingAttempts: 0,
+      retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+    };
+  }
+
+  return {
+    allowed: true,
+    remainingAttempts: Math.max(0, MAX_FAILED_ATTEMPTS - entry.failedCount),
+    retryAfterSeconds: 0,
+  };
+}
+
+export function recordFailedLoginAttempt(ip: string): void {
+  const now = Date.now();
+  const existing = loginRateLimitStore.get(ip);
+
+  if (!existing || existing.resetAt <= now) {
+    loginRateLimitStore.set(ip, {
+      failedCount: 1,
+      resetAt: now + RATE_LIMIT_WINDOW_MS,
+    });
+    return;
+  }
+
+  existing.failedCount += 1;
+}
+
+export function clearLoginRateLimit(ip: string): void {
+  loginRateLimitStore.delete(ip);
+}
+
+export function getClientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) {
+      return first;
+    }
+  }
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) {
+    return realIp;
+  }
+
+  return "unknown";
+}
+
+export async function createAdminSessionCookie(): Promise<boolean> {
+  const token = createSignedSessionToken();
+  if (!token) {
+    return false;
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.set(ADMIN_SESSION_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: SESSION_TTL_SECONDS,
+  });
+
+  return true;
+}
+
+export async function clearAdminSessionCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(ADMIN_SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+}
+
+export async function isAdminAuthenticated(): Promise<boolean> {
+  if (!isAdminConfigured()) {
+    return false;
+  }
+
+  const cookieStore = await cookies();
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE_NAME)?.value;
+  return verifySignedSessionToken(token);
+}

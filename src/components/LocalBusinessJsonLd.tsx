@@ -1,21 +1,26 @@
-import { BRANCHES, SCHOOL_INFO } from "@/data/driving-school";
+import { BRANCHES } from "@/data/driving-school";
+import type { SiteContent } from "@/lib/site-data-schema";
 
-export function LocalBusinessJsonLd() {
-  const branch = BRANCHES[0];
+export function LocalBusinessJsonLd({ content }: { content: SiteContent }) {
+  const { schoolInfo, branch, licenseClasses } = content;
+  const fallbackBranch = BRANCHES[0];
+  const pkwLessonPrice =
+    licenseClasses.find((item) => item.category === "pkw")?.lessonPrice ?? 75;
+  const cleanWebsite = schoolInfo.website.replace(/^https?:\/\//, "");
+
   const schema = {
     "@context": "https://schema.org",
     "@type": "DrivingSchool",
-    "@id": `https://${SCHOOL_INFO.website}/#${branch.id}`,
+    "@id": `https://${cleanWebsite}/#${fallbackBranch.id}`,
     name: branch.name,
-    description:
-      "Fahrschule Stefan Rohde in Leipzig-Engelsdorf: 1:1-Fahrausbildung (PKW 75 € / 45 Min.) und 1-Wochen-Theorie-Ferienkurse in den Schulferien in Sachsen.",
-    priceRange: "PKW 75 € / 45 Min.",
-    url: `https://${SCHOOL_INFO.website}`,
-    telephone: "+49-173-3701144",
-    email: SCHOOL_INFO.email,
+    description: `${schoolInfo.name} in ${branch.shortName}: 1:1-Fahrausbildung (PKW ${pkwLessonPrice} € / 45 Min.) und 1-Wochen-Theorie-Ferienkurse in den Schulferien in Sachsen.`,
+    priceRange: `PKW ${pkwLessonPrice} € / 45 Min.`,
+    url: `https://${cleanWebsite}`,
+    telephone: schoolInfo.phone,
+    email: schoolInfo.email,
     founder: {
       "@type": "Person",
-      name: SCHOOL_INFO.owner,
+      name: schoolInfo.owner,
     },
     address: {
       "@type": "PostalAddress",
@@ -27,10 +32,10 @@ export function LocalBusinessJsonLd() {
     },
     geo: {
       "@type": "GeoCoordinates",
-      latitude: branch.coordinates.lat,
-      longitude: branch.coordinates.lng,
+      latitude: fallbackBranch.coordinates.lat,
+      longitude: fallbackBranch.coordinates.lng,
     },
-    areaServed: ["Leipzig-Engelsdorf", "Leipzig", "Sachsen"],
+    areaServed: [branch.shortName, branch.city, "Sachsen"],
   };
 
   return (

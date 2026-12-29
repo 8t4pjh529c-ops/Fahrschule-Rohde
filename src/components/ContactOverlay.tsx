@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Loader2,
   Mail,
   MapPin,
   Phone,
@@ -17,13 +18,8 @@ import {
   Send,
   X,
 } from "lucide-react";
-import {
-  BRANCHES,
-  LICENSE_CLASSES,
-  SCHOOL_INFO,
-  THEORY_SCHEDULE,
-  type LicenseClass,
-} from "@/data/driving-school";
+import { type LicenseClass } from "@/data/driving-school";
+import { useSiteContent } from "@/components/SiteContentProvider";
 import { useContactOverlay } from "@/components/OverlayProvider";
 import { BrandConfettiBurst } from "@/components/MotionPrimitives";
 
@@ -41,10 +37,6 @@ interface FormState {
 type FieldErrors = Partial<Record<keyof FormState, string>>;
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
-
-const CLASS_BY_ID = new Map<string, LicenseClass>(
-  LICENSE_CLASSES.map((item) => [item.id, item]),
-);
 
 const START_MONTH_OPTIONS = [
   "Sofort / Nächstmöglich",
@@ -64,11 +56,6 @@ const INITIAL_FORM: FormState = {
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function generateBookingReference(): string {
-  const digits = Math.floor(1000 + Math.random() * 9000);
-  return `ROHDE-2026-${digits}`;
-}
 
 function RohdeWordmarkWhite() {
   return (
@@ -93,32 +80,47 @@ function RohdeWordmarkWhite() {
 }
 
 export function ContactOverlay() {
+  const { licenseClasses, theorySchedule, branch, schoolInfo } = useSiteContent();
   const { isOpen, preselectedClassId, closeOverlay } = useContactOverlay();
   const prefersReducedMotion = useReducedMotion();
   const baseId = useId();
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  const classById = useMemo(
+    () => new Map<string, LicenseClass>(licenseClasses.map((item) => [item.id, item])),
+    [licenseClasses],
+  );
+
   const [step, setStep] = useState<WizardStep>(1);
-  const [selectedClassId, setSelectedClassId] = useState<string>("klasse-b197");
+  const [selectedClassId, setSelectedClassId] = useState<string>(
+    licenseClasses.find((item) => item.id === "klasse-b197")?.id ??
+      licenseClasses[0]?.id ??
+      "klasse-b197",
+  );
   const [selectedHolidayId, setSelectedHolidayId] = useState<string>(
-    THEORY_SCHEDULE[0]?.id ?? "ferien-winter",
+    theorySchedule[0]?.id ?? "ferien-winter",
   );
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [bookingRef, setBookingRef] = useState<string | null>(null);
+  const [isPersisted, setIsPersisted] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const selectedHoliday =
-    THEORY_SCHEDULE.find((item) => item.id === selectedHolidayId) ??
-    THEORY_SCHEDULE[0];
+    theorySchedule.find((item) => item.id === selectedHolidayId) ??
+    theorySchedule[0];
 
   useEffect(() => {
-    if (isOpen && preselectedClassId && CLASS_BY_ID.has(preselectedClassId)) {
+    if (isOpen && preselectedClassId && classById.has(preselectedClassId)) {
       setSelectedClassId(preselectedClassId);
       setStep(1);
       setBookingRef(null);
+      setIsPersisted(false);
+      setSubmitError(null);
     }
-  }, [isOpen, preselectedClassId]);
+  }, [isOpen, preselectedClassId, classById]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -150,8 +152,8 @@ export function ContactOverlay() {
     };
   }, [isOpen, closeOverlay]);
 
-  const selectedClass = CLASS_BY_ID.get(selectedClassId) ?? LICENSE_CLASSES[0];
-  const selectedBranch = BRANCHES[0];
+  const selectedClass = classById.get(selectedClassId) ?? licenseClasses[0];
+  const selectedBranch = branch;
 
   function updateField<K extends keyof FormState>(
     field: K,
@@ -193,8 +195,10 @@ export function ContactOverlay() {
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
+
     if (!form.privacyAccepted) {
       setErrors({
         privacyAccepted:
@@ -202,13 +206,66 @@ export function ContactOverlay() {
       });
       return;
     }
+
     setErrors({});
-    setBookingRef(generateBookingReference());
+    setSubmitError(null);
+    setIsSubmitting(true);
+
+    const licenseClassLabel = `Klasse ${selectedClass.code} — ${selectedClass.name}`;
+    const holidayCourse = selectedHoliday
+      ? `${selectedHoliday.day.replace(" Sachsen", "")}${
+          selectedHoliday.dateRange ? ` (${selectedHoliday.dateRange})` : ""
+        }`
+      : "Nach Absprache";
+
+    try {
+      const response = await fetch("/api/registrations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          licenseClassId: selectedClass.id,
+          licenseClassLabel,
+          holidayCourse,
+          firstName: form.firstName.trim(),
+          lastName: form.lastName.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim(),
+          startMonth: form.startMonth,
+          website_hp: "",
+        }),
+      });
+
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        bookingRef?: string;
+        persisted?: boolean;
+        error?: string;
+      } | null;
+
+      if (!response.ok || !data?.ok || !data.bookingRef) {
+        setSubmitError(
+          data?.error ??
+            `Deine Voranmeldung konnte gerade nicht gesendet werden. Bitte versuche es erneut oder ruf uns direkt unter ${schoolInfo.phone} an.`,
+        );
+        return;
+      }
+
+      setIsPersisted(Boolean(data.persisted));
+      setBookingRef(data.bookingRef);
+    } catch {
+      setSubmitError(
+        `Verbindungsfehler beim Senden deiner Voranmeldung. Bitte prüfe deine Internetverbindung oder ruf uns direkt unter ${schoolInfo.phone} an.`,
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function handleReset() {
     setForm(INITIAL_FORM);
     setErrors({});
+    setSubmitError(null);
+    setIsPersisted(false);
     setStep(1);
     setBookingRef(null);
   }
@@ -273,23 +330,23 @@ export function ContactOverlay() {
                 <div className="mt-8 space-y-5 border-t border-[#111111]/15 pt-6 text-[#111111]">
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                     <a
-                      href={SCHOOL_INFO.phoneHref}
+                      href={schoolInfo.phoneHref}
                       className="inline-flex items-center gap-2.5 text-base font-bold text-[#111111] transition-opacity hover:opacity-75 focus-visible:outline-[#111111]"
                     >
                       <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#111111] text-[#FFFFFF]">
                         <Phone className="h-4 w-4" aria-hidden="true" />
                       </span>
-                      <span className="tabular-nums">{SCHOOL_INFO.phone}</span>
+                      <span className="tabular-nums">{schoolInfo.phone}</span>
                     </a>
 
                     <a
-                      href={`mailto:${SCHOOL_INFO.email}`}
+                      href={`mailto:${schoolInfo.email}`}
                       className="inline-flex items-center gap-2.5 text-base font-bold text-[#111111] transition-opacity hover:opacity-75 focus-visible:outline-[#111111]"
                     >
                       <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#111111] text-[#FFFFFF]">
                         <Mail className="h-4 w-4" aria-hidden="true" />
                       </span>
-                      <span>{SCHOOL_INFO.email}</span>
+                      <span>{schoolInfo.email}</span>
                     </a>
                   </div>
 
@@ -347,10 +404,16 @@ export function ContactOverlay() {
                         <p className="mt-1 font-[family-name:var(--font-display)] text-2xl tracking-wide text-[#111111] tabular-nums">
                           {bookingRef}
                         </p>
-                        <p className="mt-2 text-xs text-[#757575]">
-                          Hinweis: Lokale Demo-Bestätigung — für verbindliche Termine ruf
-                          uns gern direkt unter {SCHOOL_INFO.phone} an.
-                        </p>
+                        {isPersisted ? (
+                          <p className="mt-2 text-xs font-semibold text-[#111111]">
+                            Deine Voranmeldung ist bei {schoolInfo.name} eingegangen! Wir melden uns zeitnah telefonisch oder per E-Mail bei dir.
+                          </p>
+                        ) : (
+                          <p className="mt-2 text-xs text-[#757575]">
+                            Hinweis: Lokale Demo-Bestätigung — für verbindliche Termine ruf
+                            uns gern direkt unter {schoolInfo.phone} an.
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -439,7 +502,7 @@ export function ContactOverlay() {
                               }
                               className="mt-2 h-12 w-full rounded-xl border border-black/15 bg-[#ECF0F1]/60 px-4 text-sm font-semibold text-[#111111] transition-colors hover:border-black/30 focus:border-[#FE7D21] focus:bg-[#FFFFFF]"
                             >
-                              {LICENSE_CLASSES.map((item) => (
+                              {licenseClasses.map((item) => (
                                 <option key={item.id} value={item.id}>
                                   Klasse {item.code} — {item.name}
                                 </option>
@@ -475,7 +538,7 @@ export function ContactOverlay() {
                               </span>
                             </p>
                             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                              {THEORY_SCHEDULE.map((holiday) => {
+                              {theorySchedule.map((holiday) => {
                                 const active = selectedHolidayId === holiday.id;
                                 return (
                                   <button
@@ -735,10 +798,13 @@ export function ContactOverlay() {
                                   Theorie &amp; Praxis
                                 </dt>
                                 <dd className="font-bold text-[#111111]">
-                                  {selectedHoliday.day.replace(" Sachsen", "")}
-                                  {selectedHoliday.dateRange
-                                    ? ` (${selectedHoliday.dateRange})`
-                                    : ""}{" "}
+                                  {selectedHoliday
+                                    ? `${selectedHoliday.day.replace(" Sachsen", "")}${
+                                        selectedHoliday.dateRange
+                                          ? ` (${selectedHoliday.dateRange})`
+                                          : ""
+                                      }`
+                                    : "Nach Absprache"}{" "}
                                   · Praxis flexibel
                                 </dd>
                               </div>
@@ -800,11 +866,21 @@ export function ContactOverlay() {
                             ) : null}
                           </div>
 
+                          {submitError ? (
+                            <div
+                              role="alert"
+                              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+                            >
+                              {submitError}
+                            </div>
+                          ) : null}
+
                           <div className="flex items-center justify-between gap-3 pt-1">
                             <button
                               type="button"
+                              disabled={isSubmitting}
                               onClick={() => setStep(2)}
-                              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#ECF0F1] px-5 text-sm font-semibold text-[#111111] transition-colors hover:bg-[#E2E7E9]"
+                              className="inline-flex h-11 items-center gap-2 rounded-full bg-[#ECF0F1] px-5 text-sm font-semibold text-[#111111] transition-colors hover:bg-[#E2E7E9] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                               <span>Zurück</span>
@@ -812,10 +888,23 @@ export function ContactOverlay() {
 
                             <button
                               type="submit"
-                              className="inline-flex h-12 items-center gap-2 rounded-full bg-[#FE7D21] px-6 text-sm font-bold text-[#FFFFFF] shadow-sm transition-colors hover:bg-[#E56910]"
+                              disabled={isSubmitting}
+                              className="inline-flex h-12 items-center gap-2 rounded-full bg-[#FE7D21] px-6 text-sm font-bold text-[#FFFFFF] shadow-sm transition-colors hover:bg-[#E56910] disabled:cursor-not-allowed disabled:opacity-70"
                             >
-                              <Send className="h-4 w-4" aria-hidden="true" />
-                              <span>Unverbindlich anfragen</span>
+                              {isSubmitting ? (
+                                <>
+                                  <Loader2
+                                    className="h-4 w-4 animate-spin"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Wird gesendet…</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Send className="h-4 w-4" aria-hidden="true" />
+                                  <span>Unverbindlich anfragen</span>
+                                </>
+                              )}
                             </button>
                           </div>
                         </form>

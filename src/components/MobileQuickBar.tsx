@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Phone } from "lucide-react";
-import { SCHOOL_INFO } from "@/data/driving-school";
+import { useSiteContent } from "@/components/SiteContentProvider";
 import { useContactOverlay } from "@/components/OverlayProvider";
 
 export function MobileQuickBar() {
+  const { schoolInfo } = useSiteContent();
   const { isOpen, openOverlay } = useContactOverlay();
   const [hasScrolledPastHero, setHasScrolledPastHero] = useState(false);
   const [isFooterVisible, setIsFooterVisible] = useState(false);
@@ -52,7 +53,7 @@ export function MobileQuickBar() {
         >
           <div className="pointer-events-auto mx-auto flex max-w-sm items-center gap-2 rounded-full border border-[#111111]/12 bg-[#ECF0F1]/94 p-1.5 shadow-lg backdrop-blur-md">
             <a
-              href={SCHOOL_INFO.phoneHref}
+              href={schoolInfo.phoneHref}
               className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[#FFFFFF] px-4 py-2 text-xs font-bold text-[#111111] shadow-xs transition-colors active:bg-[#E2E7E9]"
             >
               <Phone className="h-4 w-4 text-[#FE7D21]" aria-hidden="true" />

@@ -8,12 +8,8 @@ import {
   MapPin,
   User,
 } from "lucide-react";
-import {
-  BRANCHES,
-  SCHOOL_INFO,
-  THEORY_SCHEDULE,
-  type TheorySession,
-} from "@/data/driving-school";
+import { type TheorySession } from "@/data/driving-school";
+import { useSiteContent } from "@/components/SiteContentProvider";
 import { useContactOverlay } from "@/components/OverlayProvider";
 import { LiveOpenBadge } from "@/components/LiveOpenBadge";
 
@@ -53,17 +49,17 @@ function formatCountdownBadge(daysUntil: number | null): string {
 }
 
 export function TheoryScheduleSection() {
+  const { theorySchedule, branch, schoolInfo } = useSiteContent();
   const { openOverlay } = useContactOverlay();
-  const branch = BRANCHES[0];
 
   const [nextCourse, setNextCourse] = useState<NextCourseState>({
-    id: THEORY_SCHEDULE[0]?.id ?? "",
+    id: theorySchedule[0]?.id ?? "",
     daysUntil: null,
   });
 
   useEffect(() => {
-    setNextCourse(getNextUpcomingCourse(THEORY_SCHEDULE, new Date()));
-  }, []);
+    setNextCourse(getNextUpcomingCourse(theorySchedule, new Date()));
+  }, [theorySchedule]);
 
   return (
     <section
@@ -88,9 +84,9 @@ export function TheoryScheduleSection() {
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#757575] sm:text-base">
               In der{" "}
               <strong className="text-[#111111]">
-                Engelsdorfer Str. 263, 04319 Leipzig
+                {branch.street}, {branch.postalCode} {branch.city}
               </strong>
-              : Bei Fahrschule Stefan Rohde findet die Theorie{" "}
+              : Bei {schoolInfo.name} findet die Theorie{" "}
               <strong className="text-[#111111]">
                 immer als kompakter 1-Wochen-Kurs in den Schulferien in Sachsen
               </strong>{" "}
@@ -112,7 +108,7 @@ export function TheoryScheduleSection() {
 
         {/* Crisp #FFFFFF Sachsen Ferienkurs Cards */}
         <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
-          {THEORY_SCHEDULE.map((course) => {
+          {theorySchedule.map((course) => {
             const isNext = course.id === nextCourse.id;
 
             return (
@@ -212,12 +208,12 @@ export function TheoryScheduleSection() {
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-[#ECF0F1]/75 sm:text-base">
               Die genauen Kurstage in den nächsten sächsischen Schulferien
-              erfährst du direkt bei Stefan Rohde unter{" "}
+              erfährst du direkt bei {schoolInfo.owner} unter{" "}
               <a
-                href={SCHOOL_INFO.phoneHref}
+                href={schoolInfo.phoneHref}
                 className="font-bold text-[#ECF0F1] underline decoration-[#FE7D21] underline-offset-2 tabular-nums hover:text-[#FE7D21]"
               >
-                {SCHOOL_INFO.phone}
+                {schoolInfo.phone}
               </a>{" "}
               oder per unverbindlicher Online-Anfrage.
             </p>

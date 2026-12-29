@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { SCHOOL_INFO } from "@/data/driving-school";
+import { useSiteContent } from "@/components/SiteContentProvider";
 import { useContactOverlay } from "@/components/OverlayProvider";
 import { ArrowWipeBadge } from "@/components/MotionPrimitives";
 
@@ -42,6 +42,7 @@ function RohdeWordmarkOrange() {
 }
 
 export function Navbar() {
+  const { schoolInfo } = useSiteContent();
   const { openOverlay } = useContactOverlay();
   const prefersReducedMotion = useReducedMotion();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -262,10 +263,10 @@ export function Navbar() {
               <div className="flex items-center justify-between text-xs font-semibold text-[#757575]">
                 <span>Theorie: 1-Wochen-Ferienkurse (Sachsen)</span>
                 <a
-                  href={SCHOOL_INFO.phoneHref}
+                  href={schoolInfo.phoneHref}
                   className="font-bold tabular-nums text-[#111111]"
                 >
-                  {SCHOOL_INFO.phone}
+                  {schoolInfo.phone}
                 </a>
               </div>
 
